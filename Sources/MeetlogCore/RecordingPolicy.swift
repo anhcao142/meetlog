@@ -65,8 +65,9 @@ public struct RecordingPolicy: Sendable {
         self.recordedCall = nil
     }
 
-    public mutating func reset() {
-        self = RecordingPolicy()
+    public mutating func stopForSleep() {
+        recordedCall = nil
+        otherAppWaitingSince = nil
     }
 }
 

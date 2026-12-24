@@ -1,5 +1,3 @@
-import Foundation
-
 public struct MeetingApp: Sendable, Hashable {
     public let name: String
     public let bundleIDPrefixes: [String]

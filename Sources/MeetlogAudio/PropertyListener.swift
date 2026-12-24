@@ -1,5 +1,5 @@
 import CoreAudio
-import Foundation
+import Dispatch
 import Synchronization
 
 private struct Handler {

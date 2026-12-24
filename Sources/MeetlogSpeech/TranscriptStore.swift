@@ -8,9 +8,8 @@ public enum TranscriptStore {
         in folder: URL,
         timeZone: TimeZone
     ) throws -> URL {
-        let hasText = segments.contains { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         var document = Transcript.document(segments, info: info, timeZone: timeZone)
-        if !hasText {
+        if segments.isEmpty {
             document += "\nNo speech was found.\n"
         }
         let fileName = Transcript.fileName(info, timeZone: timeZone)

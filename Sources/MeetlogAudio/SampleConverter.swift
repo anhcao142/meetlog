@@ -10,7 +10,7 @@ extension UnsafeMutableAudioBufferListPointer {
         return counts.min() ?? 0
     }
 
-    func mixDown(into mono: UnsafeMutableBufferPointer<Float>) {
+    func mixDown(from start: Int, into mono: UnsafeMutableBufferPointer<Float>) {
         mono.update(repeating: 0)
         var totalChannelCount = 0
         for buffer in self {
@@ -19,7 +19,7 @@ extension UnsafeMutableAudioBufferListPointer {
             totalChannelCount += channelCount
             for channel in 0..<channelCount {
                 for frame in mono.indices {
-                    mono[frame] += samples[frame * channelCount + channel]
+                    mono[frame] += samples[(start + frame) * channelCount + channel]
                 }
             }
         }
@@ -31,12 +31,17 @@ extension UnsafeMutableAudioBufferListPointer {
 }
 
 final class SampleConverter {
+    // AVAudioConverter works in blocks of about 4,096 frames. From a larger input it holds back the frames after
+    // the last full block until the next call, so the input goes in smaller pieces.
+    private static let pieceFrameCount = 1_024
+
     let sampleRate: Double
     private let converter: AVAudioConverter
-    private var input: AVAudioPCMBuffer
+    private let input: AVAudioPCMBuffer
     private let output: AVAudioPCMBuffer
 
     init(sampleRate: Double) throws {
+        guard sampleRate.isFinite, sampleRate > 0 else { throw AudioCaptureError.unsupportedFormat }
         guard
             let inputFormat = AVAudioFormat(
                 commonFormat: .pcmFormatFloat32,
@@ -51,7 +56,10 @@ final class SampleConverter {
                 interleaved: true
             ),
             let converter = AVAudioConverter(from: inputFormat, to: outputFormat),
-            let input = AVAudioPCMBuffer(pcmFormat: inputFormat, frameCapacity: 4_096),
+            let input = AVAudioPCMBuffer(
+                pcmFormat: inputFormat,
+                frameCapacity: AVAudioFrameCount(Self.pieceFrameCount)
+            ),
             let output = AVAudioPCMBuffer(pcmFormat: outputFormat, frameCapacity: 4_096)
         else { throw AudioCaptureError.unsupportedFormat }
         self.sampleRate = sampleRate
@@ -65,16 +73,13 @@ final class SampleConverter {
         appendingTo samples: inout [Int16]
     ) throws {
         let frameCount = buffers.frameCount
-        guard frameCount > 0 else { return }
-        if frameCount > Int(input.frameCapacity) {
-            guard let larger = AVAudioPCMBuffer(pcmFormat: input.format, frameCapacity: AVAudioFrameCount(frameCount))
-            else { throw AudioCaptureError.unsupportedFormat }
-            input = larger
-        }
-        input.frameLength = AVAudioFrameCount(frameCount)
         guard let channel = input.floatChannelData?[0] else { throw AudioCaptureError.unsupportedFormat }
-        buffers.mixDown(into: UnsafeMutableBufferPointer(start: channel, count: frameCount))
-        try run(input: input, whenEmpty: .noDataNow, appendingTo: &samples)
+        for start in stride(from: 0, to: frameCount, by: Self.pieceFrameCount) {
+            let count = min(Self.pieceFrameCount, frameCount - start)
+            buffers.mixDown(from: start, into: UnsafeMutableBufferPointer(start: channel, count: count))
+            input.frameLength = AVAudioFrameCount(count)
+            try run(input: input, whenEmpty: .noDataNow, appendingTo: &samples)
+        }
     }
 
     func finish(appendingTo samples: inout [Int16]) throws {

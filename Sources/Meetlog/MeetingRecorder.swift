@@ -17,13 +17,13 @@ final class MeetingRecorder: NSObject {
     private let recordingsURL: URL
     private let onStart: () -> Void
     private let onStop: (Recording) -> Void
-    private let onProblem: @MainActor (Problem) -> Void
+    private let onProblem: (Problem) -> Void
 
     init(
         recordingsURL: URL,
         onStart: @escaping () -> Void,
         onStop: @escaping (Recording) -> Void,
-        onProblem: @escaping @MainActor (Problem) -> Void
+        onProblem: @escaping (Problem) -> Void
     ) {
         self.recordingsURL = recordingsURL
         self.onStart = onStart
@@ -48,10 +48,7 @@ final class MeetingRecorder: NSObject {
 
     @objc private func systemWillSleep() {
         isAsleep = true
-        // A reset also forgets a call that the user stopped, and that call must not be recorded again after the sleep.
-        if policy.recordingApp != nil {
-            policy.reset()
-        }
+        policy.stopForSleep()
         stopRecording()
         scheduleCheck()
     }
@@ -103,7 +100,7 @@ final class MeetingRecorder: NSObject {
             others: StreamCapture(source: .app(app), file: folder.othersFile, startHostTime: startHostTime))
         recording = Recording(info: info, folder: folder, captures: captures)
         onStart()
-        captures.start(onProblem: onProblem)
+        captures.start()
     }
 
     private func stopRecording() {

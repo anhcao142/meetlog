@@ -1,4 +1,3 @@
-import CoreAudio
 import Foundation
 import Testing
 @testable import MeetlogAudio
@@ -28,6 +27,7 @@ struct StreamCaptureTests {
         let capture = StreamCapture(source: .app(absentApp), file: file, startHostTime: mach_absolute_time())
 
         #expect(throws: POSIXError.self) { try capture.start() }
+        #expect(capture.failure is POSIXError)
     }
 
     @MainActor @Test func watcherReportsOnceWhenItStarts() {

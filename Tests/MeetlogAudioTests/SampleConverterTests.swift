@@ -1,4 +1,3 @@
-import AVFAudio
 import CoreAudio
 import Testing
 
@@ -29,7 +28,7 @@ private func withBufferList<Result>(
 private func mixed(_ channels: [[Float]], channelsPerBuffer: Int) -> [Float] {
     withBufferList(channels, channelsPerBuffer: channelsPerBuffer) { buffers in
         var mono = [Float](repeating: .nan, count: buffers.frameCount)
-        mono.withUnsafeMutableBufferPointer { buffers.mixDown(into: $0) }
+        mono.withUnsafeMutableBufferPointer { buffers.mixDown(from: 0, into: $0) }
         return mono
     }
 }
@@ -47,13 +46,32 @@ struct SampleConverterTests {
         #expect(mixed([[0.1, -0.2, 0.3]], channelsPerBuffer: 1) == [0.1, -0.2, 0.3])
     }
 
-    @Test(arguments: [44_100.0, 48_000.0, 24_000.0, 16_000.0])
-    func stereoSineKeepsItsLengthAndFrequency(sampleRate: Double) throws {
+    @Test(arguments: [0, -48_000, .nan, .infinity])
+    func invalidSampleRateIsRefused(sampleRate: Double) {
+        #expect(throws: AudioCaptureError.self) { try SampleConverter(sampleRate: sampleRate) }
+    }
+
+    @Test(arguments: [(8_000.0, 4_096), (48_000.0, 16_384)])
+    func largeBufferIsConvertedAtOnce(sampleRate: Double, frameCount: Int) throws {
+        let converter = try SampleConverter(sampleRate: sampleRate)
+        var samples: [Int16] = []
+        try withBufferList([[Float](repeating: 0.5, count: frameCount)], channelsPerBuffer: 1) { buffers in
+            try converter.convert(buffers, appendingTo: &samples)
+        }
+
+        let expectedCount = Double(frameCount) * 16_000 / sampleRate
+        #expect(abs(Double(samples.count) - expectedCount) <= 64)
+    }
+
+    @Test(arguments: [
+        (44_100.0, 441), (48_000.0, 480), (24_000.0, 240), (16_000.0, 160), (8_000.0, 4_096), (48_000.0, 16_384),
+    ])
+    func stereoSineKeepsItsLengthAndFrequency(sampleRate: Double, frameCount: Int) throws {
         let converter = try SampleConverter(sampleRate: sampleRate)
         let frequency = 440.0
-        let frameCount = Int(sampleRate / 100)
+        let pieceCount = Int((2 * sampleRate / Double(frameCount)).rounded(.up))
         var samples: [Int16] = []
-        for piece in 0..<200 {
+        for piece in 0..<pieceCount {
             var interleaved: [Float] = []
             for frame in 0..<frameCount {
                 let time = Double(piece * frameCount + frame) / sampleRate
@@ -66,7 +84,9 @@ struct SampleConverterTests {
         }
         try converter.finish(appendingTo: &samples)
 
-        #expect(abs(samples.count - 32_000) <= 16)
+        let expectedCount = Double(pieceCount * frameCount) * 16_000 / sampleRate
+        #expect(abs(Double(samples.count) - expectedCount) <= 16)
+        try #require(samples.count > 31_000)
         let steady = samples[1_000..<31_000]
         let crossings = zip(steady, steady.dropFirst()).count { $0 < 0 && $1 >= 0 }
         #expect(abs(Double(crossings) - frequency * 30_000 / 16_000) <= 1)

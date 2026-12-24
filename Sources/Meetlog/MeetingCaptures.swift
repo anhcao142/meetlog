@@ -1,4 +1,5 @@
 import Dispatch
+import Foundation
 import MeetlogAudio
 import os
 
@@ -9,19 +10,20 @@ struct MeetingCaptures: Sendable {
     private static let queue = DispatchQueue(label: "io.github.anhcao142.meetlog.captures", qos: .userInitiated)
 
     var problem: Problem? {
+        let failures = [microphone.failure, others.failure].compactMap { $0 }
+        if failures.contains(where: { $0 is POSIXError || $0 is CocoaError }) { return .recordingFailed }
         if microphone.failure != nil { return .microphoneFailed }
         if others.failure != nil { return .othersFailed }
         return nil
     }
 
-    func start(onProblem: @escaping @MainActor (Problem) -> Void) {
+    func start() {
         Self.queue.async {
             for capture in [microphone, others] {
                 do {
                     try capture.start()
                 } catch {
                     logger.error("Capture did not start: \(error, privacy: .public)")
-                    Task { await onProblem(.recordingFailed) }
                 }
             }
         }

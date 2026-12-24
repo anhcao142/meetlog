@@ -100,11 +100,10 @@ import Testing
         #expect(elapsed < .seconds(5))
     }
 
-    @Test func writesSortedTrimmedLines() {
+    @Test func writesSortedLines() {
         let segments = [
-            others(65, 70, " Hello there \n"),
+            others(65, 70, "Hello there"),
             me(0, 2, "Hi"),
-            me(3, 4, "  \n"),
         ]
         let text = Transcript.lines(segments, start: start, timeZone: timeZone)
         #expect(text == "[10:02:15] Me: Hi\n[10:03:20] Others: Hello there")

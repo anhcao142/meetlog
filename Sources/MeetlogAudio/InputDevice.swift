@@ -1,5 +1,4 @@
 import CoreAudio
-import Foundation
 
 struct InputDevice {
     enum Kind {

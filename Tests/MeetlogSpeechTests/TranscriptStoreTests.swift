@@ -61,10 +61,9 @@ struct TranscriptStoreTests {
         }
     }
 
-    @Test(arguments: [[], [Segment(speaker: .others, start: 0, end: 1, text: " \n")]])
-    func saveSaysThatNoSpeechWasFound(segments: [Segment]) async throws {
+    @Test func saveSaysThatNoSpeechWasFound() async throws {
         try await withTemporaryFolder { folder in
-            let file = try TranscriptStore.save(segments, info: sampleInfo, in: folder, timeZone: .gmt)
+            let file = try TranscriptStore.save([], info: sampleInfo, in: folder, timeZone: .gmt)
 
             let text = try String(contentsOf: file, encoding: .utf8)
             #expect(text == "Zoom, 2027-01-15 08:00\n\nNo speech was found.\n")

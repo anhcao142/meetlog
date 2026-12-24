@@ -18,7 +18,7 @@ enum Problem: String {
         Privacy & Security > Screen & System Audio Recording.
         """
     case recordingFailed = """
-        The meeting could not be recorded in full. Please check that the disk has free space.
+        The meeting could not be recorded. Please check that the disk has free space.
         """
     case liveTranscriptStopped = """
         The live transcript stopped. Meetlog writes the full transcript after the meeting.

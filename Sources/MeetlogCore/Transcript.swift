@@ -40,10 +40,8 @@ public enum Transcript {
         let clock = formatter("HH:mm:ss", timeZone: timeZone)
         var lines: [String] = []
         for segment in segments.sorted(by: { $0.start < $1.start }) {
-            let text = segment.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty { continue }
             let time = clock.string(from: start + segment.start)
-            lines.append("[\(time)] \(segment.speaker.rawValue): \(text)")
+            lines.append("[\(time)] \(segment.speaker.rawValue): \(segment.text)")
         }
         return lines.joined(separator: "\n")
     }

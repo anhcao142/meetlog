@@ -58,7 +58,7 @@ public final class StreamCapture: @unchecked Sendable {
     public func start() throws {
         try control.sync {
             guard watchdog == nil else { return }
-            let recorder = try SampleRecorder(file: file, startHostTime: startHostTime)
+            let recorder = try makeRecorder()
             io.sync { self.recorder = recorder }
             startWatchdog()
             listenToSystem()
@@ -79,6 +79,17 @@ public final class StreamCapture: @unchecked Sendable {
             recorder.finish()
             publish(recorder)
             self.recorder = nil
+        }
+    }
+
+    private func makeRecorder() throws -> SampleRecorder {
+        do {
+            let recorder = try SampleRecorder(file: file, startHostTime: startHostTime)
+            status.withLock { $0.recordingError = nil }
+            return recorder
+        } catch {
+            status.withLock { $0.recordingError = error }
+            throw error
         }
     }
 

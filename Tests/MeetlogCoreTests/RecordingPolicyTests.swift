@@ -277,22 +277,22 @@ import Testing
         #expect(policy.recordingApp == zoom)
     }
 
-    @Test mutating func resetForgetsRecording() {
+    @Test mutating func stopForSleepForgetsRecordingAndWaitingApp() {
         _ = policy.update([inCall(teams), inCall(zoom)], now: time(0))
         _ = policy.update([muted(teams), inCall(zoom)], now: time(100))
-        policy.reset()
+        policy.stopForSleep()
         #expect(policy.recordingApp == nil)
         #expect(policy.nextCheck == nil)
         #expect(policy.update([inCall(teams)], now: time(5000)) == .start(teams))
         #expect(policy.nextCheck == nil)
     }
 
-    @Test mutating func resetForgetsHolds() {
+    @Test mutating func stopForSleepKeepsHolds() {
         _ = policy.update([inCall(teams)], now: time(0))
         policy.stopByUser()
-        _ = policy.update([muted(teams)], now: time(10))
-        policy.reset()
-        #expect(policy.nextCheck == nil)
-        #expect(policy.update([inCall(teams)], now: time(20)) == .start(teams))
+        _ = policy.update([inCall(teams), inCall(zoom)], now: time(10))
+        policy.stopForSleep()
+        #expect(policy.update([inCall(teams)], now: time(5000)) == nil)
+        #expect(policy.update([inCall(teams), inCall(zoom)], now: time(5001)) == .start(zoom))
     }
 }

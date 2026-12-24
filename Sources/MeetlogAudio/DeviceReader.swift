@@ -1,5 +1,5 @@
 import CoreAudio
-import Foundation
+import Dispatch
 
 struct DeviceReader {
     let deviceID: AudioObjectID
