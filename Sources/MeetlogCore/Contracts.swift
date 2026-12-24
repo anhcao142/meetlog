@@ -1,0 +1,25 @@
+import Foundation
+
+public enum Speaker: String, Sendable, CaseIterable {
+    case me = "Me"
+    case others = "Others"
+}
+
+public struct Segment: Sendable, Equatable {
+    public let speaker: Speaker
+    public let start: TimeInterval
+    public let end: TimeInterval
+    public let text: String
+
+    public init(speaker: Speaker, start: TimeInterval, end: TimeInterval, text: String) {
+        self.speaker = speaker
+        self.start = start
+        self.end = end
+        self.text = text
+    }
+}
+
+public enum PCMFormat {
+    public static let sampleRate = 16_000
+    public static let bytesPerSample = 2
+}

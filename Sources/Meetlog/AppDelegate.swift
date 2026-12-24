@@ -1,0 +1,158 @@
+import AVFoundation
+import AppKit
+import MeetlogSpeech
+import os
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private let recordingsURL: URL
+    private let transcriptsURL = URL.homeDirectory.appending(path: "Meetlog", directoryHint: .isDirectory)
+
+    private lazy var statusMenu = StatusMenu(target: self)
+    private lazy var recorder = MeetingRecorder(
+        recordingsURL: recordingsURL,
+        onStart: { [unowned self] in recordingStarted() },
+        onStop: { [unowned self] recording in writer.write(recording) },
+        onProblem: { [unowned self] problem in show(problem) })
+    private lazy var writer = TranscriptWriter(
+        transcriptsURL: transcriptsURL,
+        onChange: { [unowned self] in refresh() },
+        onProblem: { [unowned self] problem in show(problem) })
+    private var liveWindow: LiveWindow?
+    private var problem: Problem?
+    private var activity: (any NSObjectProtocol)?
+
+    init(recordingsURL: URL) {
+        self.recordingsURL = recordingsURL
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = shortcutMenu()
+        refresh()
+        excludeRecordingsFromBackups()
+        writeUnfinishedRecordings()
+        recorder.start()
+        Task {
+            await AVCaptureDevice.requestAccess(for: .audio)
+            refresh()
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MeetingCaptures.finishBeforeQuit(recorder.recording?.captures)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        refresh()
+    }
+
+    @objc func stopRecording() {
+        recorder.stopByUser()
+    }
+
+    @objc func showLiveTranscript() {
+        guard let recording = recorder.recording else { return }
+        if liveWindow?.recording !== recording {
+            liveWindow?.close()
+            liveWindow = LiveWindow(recording: recording) { [unowned self] in liveWindow = nil }
+        }
+        liveWindow?.show()
+        recording.startTranscription()
+    }
+
+    @objc func openTranscriptsFolder() {
+        do {
+            try PrivateFile.createFolder(at: transcriptsURL)
+        } catch {
+            logger.error("Transcripts folder was not created: \(error, privacy: .public)")
+            return
+        }
+        NSWorkspace.shared.open(transcriptsURL)
+    }
+
+    private func excludeRecordingsFromBackups() {
+        var folder = recordingsURL
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        do {
+            try folder.setResourceValues(values)
+        } catch {
+            logger.error("Recordings were not excluded from backups: \(error, privacy: .public)")
+        }
+    }
+
+    private func writeUnfinishedRecordings() {
+        let folders: [RecordingFolder]
+        do {
+            folders = try RecordingFolder.unfinished(in: recordingsURL)
+        } catch {
+            logger.error("Recordings folder could not be read: \(error, privacy: .public)")
+            return
+        }
+        for folder in folders {
+            do {
+                writer.write(try Recording(unfinished: folder))
+            } catch {
+                let name = folder.url.lastPathComponent
+                logger.error("Recording \(name, privacy: .public) was left alone: \(error, privacy: .public)")
+                show(.unreadableRecording)
+            }
+        }
+    }
+
+    private func recordingStarted() {
+        problem = nil
+        refresh()
+    }
+
+    private func show(_ newProblem: Problem) {
+        problem = newProblem
+        refresh()
+    }
+
+    private func refresh() {
+        statusMenu.show(status: statusText, isRecording: recorder.recording != nil)
+        updateActivity()
+    }
+
+    private var currentProblem: Problem? {
+        let microphoneStatus = AVCaptureDevice.authorizationStatus(for: .audio)
+        if microphoneStatus == .denied || microphoneStatus == .restricted { return .microphoneBlocked }
+        if let captureProblem = recorder.recording?.captures?.problem { return captureProblem }
+        if !writer.failedRecordings.isEmpty { return .transcriptFailed }
+        return recorder.recording?.problem ?? problem
+    }
+
+    private var statusText: String {
+        if let currentProblem { return currentProblem.rawValue }
+        if let info = recorder.recording?.info {
+            return "Recording \(info.appName) since \(info.start.formatted(date: .omitted, time: .shortened))"
+        }
+        return writer.isWriting ? "Writing the transcript…" : "Waiting for a meeting"
+    }
+
+    private func updateActivity() {
+        let isBusy = recorder.recording != nil || writer.isWriting
+        if isBusy, activity == nil {
+            activity = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiated, reason: "Recording or transcribing a meeting")
+        }
+        if !isBusy, let finished = activity {
+            ProcessInfo.processInfo.endActivity(finished)
+            activity = nil
+        }
+    }
+
+    // A menu bar app shows no main menu, but without one Command-C, Command-A and Command-W do nothing in its windows.
+    private func shortcutMenu() -> NSMenu {
+        let shortcuts = NSMenu()
+        shortcuts.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        shortcuts.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        shortcuts.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let shortcutsItem = NSMenuItem()
+        shortcutsItem.submenu = shortcuts
+        let mainMenu = NSMenu()
+        mainMenu.addItem(shortcutsItem)
+        return mainMenu
+    }
+}
