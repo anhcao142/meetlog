@@ -22,8 +22,9 @@ private let dispatchChange: AudioObjectPropertyListenerProc = { _, _, _, clientD
     return noErr
 }
 
-// AudioObjectRemovePropertyListenerBlock returns noErr in Swift but the calls go on, because Swift makes a
-// new block object for each call. The function based API with a number as client data can be removed.
+/// Listens for changes to a CoreAudio property and stops listening when deallocated.
+/// Uses the function-based CoreAudio API with a numeric ID because Swift passes a new block object to
+/// AudioObjectRemovePropertyListenerBlock on each call, leaving the listener active without an error.
 final class PropertyListener {
     private let objectID: AudioObjectID
     private let selector: AudioObjectPropertySelector

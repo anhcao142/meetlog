@@ -23,6 +23,8 @@ final class TranscriptView: NSScrollView {
         fatalError("init(coder:) is not used")
     }
 
+    /// Updates the displayed transcript by replacing only the changed end so the user's selection stays
+    /// intact while text grows, and keeps scrolling to the bottom when already there.
     func show(_ transcript: String) {
         let text = transcript.isEmpty ? "Listening…" : transcript
         guard text != shownText, let storage = textView.textStorage else { return }

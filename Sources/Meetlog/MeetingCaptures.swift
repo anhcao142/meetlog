@@ -38,6 +38,8 @@ struct MeetingCaptures: Sendable {
         }
     }
 
+    /// Stops the active captures before the app quits and waits for any earlier stop work to finish.
+    /// Accepts nil so a recording that just ended still finishes flushing its audio before exit.
     static func finishBeforeQuit(_ captures: MeetingCaptures?) {
         queue.sync { captures?.stopBoth() }
     }

@@ -2,6 +2,8 @@ import AVFAudio
 import Foundation
 import MeetlogCore
 
+/// Writes PCM samples to a file positioned by their host time relative to the recording start.
+/// Inserts silence across gaps and skips overlapping samples so the file stays aligned with real time.
 struct TimelineWriter {
     private static let tolerance = PCMFormat.sampleRate / 10
     private static let silence = Data(count: 64 * 1024)

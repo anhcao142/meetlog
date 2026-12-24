@@ -143,7 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // A menu bar app shows no main menu, but without one Command-C, Command-A and Command-W do nothing in its windows.
+    /// A menu bar app shows no main menu, but without one Command-C, Command-A and Command-W do nothing
+    /// in its windows.
     private func shortcutMenu() -> NSMenu {
         let shortcuts = NSMenu()
         shortcuts.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")

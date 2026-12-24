@@ -3,8 +3,9 @@ import Foundation
 import MeetlogCore
 import Synchronization
 
-// The listeners, the timer and every device change run on `control`. The recorder is used on `io` only.
-// They are two queues because stopping a device waits for the callback that runs on `io`.
+/// Records a meeting app's microphone or output sound to a PCM file aligned to a shared start time.
+/// Follows device, process, and audio service changes automatically until stopped, and reports whether
+/// sound was heard or capture failed.
 public final class StreamCapture: @unchecked Sendable {
     public enum Source: Sendable {
         case microphone(of: MeetingApp)
@@ -38,6 +39,7 @@ public final class StreamCapture: @unchecked Sendable {
     private var isRebuildScheduled = false
     private var lastRebuildTime = DispatchTime.now()
 
+    /// Separate from control because stopping a CoreAudio device waits for the callback running on this queue.
     private let io = DispatchQueue(label: "io.github.anhcao142.meetlog.capture.io", qos: .userInteractive)
     private var recorder: SampleRecorder?
 
@@ -250,8 +252,8 @@ public final class StreamCapture: @unchecked Sendable {
         }
     }
 
-    // The audio service forgets the listeners, the tap and the aggregate device when it restarts. It can give
-    // their IDs to other objects, so they are not destroyed here.
+    /// Rebuilds capture after the audio service restarts, dropping the old tap without destroying it.
+    /// The restarted service forgets prior taps and aggregate devices and may reuse their IDs for other objects.
     private func reconnect() {
         guard watchdog != nil else { return }
         reader?.stop()
@@ -263,11 +265,13 @@ public final class StreamCapture: @unchecked Sendable {
         scheduleRebuild()
     }
 
-    // The first buffer clears the error, so it stays when the rebuild did not help.
+    /// Reopens the audio device while keeping any triggering error until the first buffer arrives, so
+    /// the failure stays reported if reopening did not restore sound.
     private func rebuild(afterError error: AudioCaptureError? = nil) {
         guard watchdog != nil else { return }
         closeDevice()
         lastRebuildTime = .now()
+        // Give the reopened device one full check interval before treating silence as a stall.
         status.withLock { $0.gotBuffer = true }
         do {
             try openDevice()

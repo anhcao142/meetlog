@@ -3,6 +3,9 @@ import MeetlogCore
 import OSLog
 import Speech
 
+/// Transcribes a recording's two audio files into timestamped segments, either live during a meeting
+/// or after it ends. Call recordingEnded once capture stops so the job finishes reading and returns
+/// its final segments.
 public actor TranscriptionJob {
     private static let logger = Logger(subsystem: "io.github.anhcao142.meetlog", category: "transcription")
 

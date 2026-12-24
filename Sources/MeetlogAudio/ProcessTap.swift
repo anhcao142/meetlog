@@ -1,6 +1,8 @@
 import CoreAudio
 import Foundation
 
+/// Taps the audio output of a set of processes and exposes it as a readable aggregate device.
+/// CoreAudio cannot read from a process tap directly, so the tap is wrapped in a private aggregate device.
 struct ProcessTap {
     let processObjectIDs: Set<AudioObjectID>
     let deviceID: AudioObjectID

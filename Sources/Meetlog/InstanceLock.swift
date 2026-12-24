@@ -3,7 +3,9 @@ import MeetlogSpeech
 import System
 
 enum InstanceLock {
-    // The file stays open on purpose: macOS frees the lock when the process ends, also after a crash.
+    /// Locks the folder so only one copy of the app runs at a time, returning false if another copy already
+    /// holds it. The lock file stays open on purpose because macOS frees the lock when the process exits,
+    /// even after a crash.
     static func acquire(in folder: URL) throws -> Bool {
         try PrivateFile.createFolder(at: folder)
         let lockFile = folder.appending(path: ".lock", directoryHint: .notDirectory)

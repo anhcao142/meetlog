@@ -12,6 +12,9 @@ public struct AppActivity: Sendable, Equatable {
     }
 }
 
+/// Decides when to start and stop recording from meeting app microphone and sound activity.
+/// Tracks one recorded call at a time, lets a muted call continue while sound plays, and keeps
+/// user-stopped calls from restarting until they end.
 public struct RecordingPolicy: Sendable {
     public enum Action: Sendable, Equatable {
         case start(MeetingApp)
@@ -29,6 +32,7 @@ public struct RecordingPolicy: Sendable {
 
     public var recordingApp: MeetingApp? { recordedCall?.app }
 
+    /// The next time a pending timeout or handoff can change state, when the caller should call update again.
     public var nextCheck: Date? {
         let checks = [recordingCheck] + heldCalls.map(\.endTime)
         return checks.compactMap { $0 }.min()
@@ -65,6 +69,8 @@ public struct RecordingPolicy: Sendable {
         self.recordedCall = nil
     }
 
+    /// Ends the active recording before sleep while keeping user-stopped calls held so they do not
+    /// start recording again after wake.
     public mutating func stopForSleep() {
         recordedCall = nil
         otherAppWaitingSince = nil
