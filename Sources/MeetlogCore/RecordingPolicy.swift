@@ -46,9 +46,8 @@ public struct RecordingPolicy: Sendable {
     private var recordingCheck: Date? {
         guard let recordedCall else { return waitingApp?.since }
         guard let waitingApp else { return recordedCall.endTime }
-        // Two apps that only listen would otherwise take over from each other again and again.
-        let canTakeOver = waitingApp.usesMic || !recordedCall.hadMarker
-        return canTakeOver ? recordedCall.takeoverTime : recordedCall.endTime
+        // An app that only listens may be playing a short sound, which must not cut off a muted call.
+        return waitingApp.usesMic ? recordedCall.takeoverTime : recordedCall.endTime
     }
 
     public mutating func update(_ activities: [AppActivity], now: Date) -> Action? {
@@ -80,7 +79,7 @@ public struct RecordingPolicy: Sendable {
 
     public mutating func stopByUser() {
         guard let recordedCall else { return }
-        heldCalls.append(recordedCall)
+        heldCalls.append(recordedCall.held())
         self.recordedCall = nil
     }
 
@@ -109,6 +108,7 @@ private struct Call: Sendable {
     var quietSince: Date?
     var hadMarker = false
     var callLeftAt: Date?
+    var isHeld = false
 
     var needsMarker: Bool {
         let isMarkerSettled = hadMarker && micReleasedAt == nil
@@ -127,6 +127,16 @@ private struct Call: Sendable {
         micReleasedAt.map { $0 + RecordingPolicy.quietLimit }
     }
 
+    func held() -> Call {
+        var call = self
+        call.isHeld = true
+        let isInCall = hadMarker && callLeftAt == nil
+        if isInCall {
+            call.quietSince = nil
+        }
+        return call
+    }
+
     func continued(by activities: [AppActivity], now: Date) -> Call? {
         if isOver(at: now) { return nil }
         let activity = activities.first { $0.app == app }
@@ -136,7 +146,9 @@ private struct Call: Sendable {
 
         var call = self
         call.micReleasedAt = usesMic ? nil : (micReleasedAt ?? now)
-        call.quietSince = usesMic || playsSound ? nil : (quietSince ?? now)
+        let isHeldInCall = isHeld && isInCall
+        let isActive = usesMic || playsSound || isHeldInCall
+        call.quietSince = isActive ? nil : (quietSince ?? now)
         call.hadMarker = hadMarker || isInCall
         let hasLeftCall = call.hadMarker && !isInCall && !usesMic
         call.callLeftAt = hasLeftCall ? (callLeftAt ?? now) : nil

@@ -140,12 +140,30 @@ import Testing
         #expect(policy.update([listening(teams)], now: time(115)) == .start(teams))
     }
 
-    @Test mutating func listenerTakesOverFromMutedAppWithoutMarker() {
+    @Test mutating func listenerDoesNotTakeOverFromMutedAppWithoutMarker() {
         _ = policy.update([talking(zoom, isInCall: false)], now: time(0))
         _ = policy.update([playing(zoom)], now: time(100))
-        #expect(policy.update([listening(chrome), playing(zoom)], now: time(105)) == nil)
-        #expect(policy.update([listening(chrome), playing(zoom)], now: time(110)) == .stop)
-        #expect(policy.update([listening(chrome), playing(zoom)], now: time(110)) == .start(chrome))
+        #expect(policy.update([listening(chrome), playing(zoom)], now: time(300)) == nil)
+        #expect(policy.update([silent(chrome, isInCall: true), playing(zoom)], now: time(301)) == nil)
+        #expect(policy.recordingApp == zoom)
+    }
+
+    @Test mutating func heldCallDoesNotRestartAfterSilence() {
+        _ = policy.update([listening(teams)], now: time(0))
+        policy.stopByUser()
+        #expect(policy.update([silent(teams, isInCall: true)], now: time(60)) == nil)
+        #expect(policy.update([silent(teams, isInCall: true)], now: time(90)) == nil)
+        #expect(policy.update([listening(teams)], now: time(91)) == nil)
+        #expect(policy.recordingApp == nil)
+    }
+
+    @Test mutating func callStoppedDuringSilenceDoesNotRestart() {
+        _ = policy.update([listening(teams)], now: time(0))
+        _ = policy.update([silent(teams, isInCall: true)], now: time(60))
+        policy.stopByUser()
+        #expect(policy.update([silent(teams, isInCall: true)], now: time(75)) == nil)
+        #expect(policy.update([listening(teams)], now: time(76)) == nil)
+        #expect(policy.recordingApp == nil)
     }
 
     @Test mutating func micUserTakesOverFromListener() {

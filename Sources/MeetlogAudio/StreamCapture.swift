@@ -133,9 +133,6 @@ public final class StreamCapture: @unchecked Sendable {
         processListeners = processListeners.filter { objectIDs.contains($0.key) }
         for objectID in objectIDs where processListeners[objectID] == nil {
             processListeners[objectID] = [
-                PropertyListener(objectID, kAudioProcessPropertyIsRunningInput, queue: control) {
-                    self.checkMicrophone(of: app)
-                },
                 PropertyListener(
                     objectID,
                     kAudioProcessPropertyDevices,
@@ -143,7 +140,7 @@ public final class StreamCapture: @unchecked Sendable {
                     queue: control
                 ) {
                     self.checkMicrophone(of: app)
-                },
+                }
             ]
         }
     }
