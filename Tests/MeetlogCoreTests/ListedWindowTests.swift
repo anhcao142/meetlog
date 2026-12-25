@@ -48,9 +48,11 @@ import Testing
         #expect(isVisible(among: [window(frame, alpha: 0.9), window(frame, processID: 1)]))
     }
 
-    @Test func dockDoesNotCover() {
+    @Test func dockAndNotificationCenterDoNotCover() {
         let dockLayer = Int(CGWindowLevelForKey(.dockWindow))
-        #expect(isVisible(among: [window(frame, layer: dockLayer), window(frame, processID: 1)]))
+        for layer in [dockLayer, dockLayer + 3] {
+            #expect(isVisible(among: [window(frame, layer: layer), window(frame, processID: 1)]))
+        }
     }
 
     @Test func mainWindowIsTheFrontOneOfTwoWithTheSameFrame() {

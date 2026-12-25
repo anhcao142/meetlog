@@ -2,7 +2,7 @@ import CoreGraphics
 
 public struct ListedWindow: Sendable {
     private static let gridCount = 20
-    // The Dock always has a transparent window over the whole screen, and the list says its alpha is 1.
+    // The Dock and Notification Center keep a transparent window over the whole screen, listed with alpha 1.
     private static let dockLayer = Int(CGWindowLevelForKey(.dockWindow))
 
     let processID: Int32
@@ -30,7 +30,7 @@ public struct ListedWindow: Sendable {
         return gridPoints(in: frame).contains { !isCovered($0, by: covers) }
     }
 
-    private var isOpaque: Bool { alpha >= 1 && layer != Self.dockLayer }
+    private var isOpaque: Bool { alpha >= 1 && layer < Self.dockLayer }
 
     private static func isSame(_ first: CGRect, _ second: CGRect) -> Bool {
         let differences = [
