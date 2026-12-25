@@ -105,6 +105,27 @@ import Testing
         #expect(title("Zoom", from: 0, to: 30, among: [early, long]) == "Long")
     }
 
+    @Test(arguments: [(30.0, 50.0), (28.0, 50.0)])
+    func prefersMeetingOfTheCallToEarlierLink(start: Double, end: Double) {
+        let events = [
+            event("Standup", 0, 30, link: zoomLink),
+            event("1:1 with Alice", 30, 60, hasOtherPeople: true),
+        ]
+        #expect(title("Zoom", from: start, to: end, among: events) == "1:1 with Alice")
+    }
+
+    @Test func prefersMeetingOfTheCallToLaterLink() {
+        let events = [
+            event("1:1 with Alice", 0, 30, hasOtherPeople: true),
+            event("Standup", 30, 60, link: zoomLink),
+        ]
+        #expect(title("Zoom", from: 10, to: 30, among: events) == "1:1 with Alice")
+    }
+
+    @Test func findsOnlyEventWhenTheCallEndsBeforeIt() {
+        #expect(title("Zoom", from: -9, to: -1, among: [event("Planning", 0, 30)]) == "Planning")
+    }
+
     @Test func coversAtLeastHalfOfTheShorterTime() {
         let events = [event("Planning", 0, 40)]
         #expect(title("Zoom", from: 40, to: 60, among: events) == "Planning")

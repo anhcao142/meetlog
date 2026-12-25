@@ -13,6 +13,7 @@ enum MeetingCalendar {
 
     @concurrent static func title(for info: RecordingInfo, end: Date) async -> String? {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        guard end >= info.start else { return nil }
         let store = EKEventStore()
         let predicate = store.predicateForEvents(
             withStart: info.start - CalendarEvent.margin, end: end + CalendarEvent.margin, calendars: nil)
@@ -25,12 +26,13 @@ enum MeetingCalendar {
         let isDeclined = attendees.contains { $0.isCurrentUser && $0.participantStatus == .declined }
         if event.isAllDay || event.status == .canceled || isDeclined { return nil }
         guard let title = event.title, let start = event.startDate, let end = event.endDate else { return nil }
+        let isOrganizedByOther = event.organizer.map { !$0.isCurrentUser } ?? false
         let linkText = [event.url?.absoluteString, event.location, event.notes].compactMap(\.self)
         return CalendarEvent(
             title: title,
             start: start,
             end: end,
             linkText: linkText.joined(separator: "\n"),
-            hasOtherPeople: attendees.contains { !$0.isCurrentUser })
+            hasOtherPeople: isOrganizedByOther || attendees.contains { !$0.isCurrentUser })
     }
 }

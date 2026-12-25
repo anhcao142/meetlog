@@ -79,7 +79,10 @@ final class TranscriptWriter {
                     segments, info: info, title: title, in: transcriptsURL, timeZone: .current)
             }
         } catch {
-            logger.error("Transcript was not written: \(error, privacy: .public)")
+            // The full error can hold the file path, and with it the title of the calendar event.
+            let failure = error as NSError
+            logger.error(
+                "Transcript was not written: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
             return false
         }
         do {

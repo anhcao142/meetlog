@@ -25,12 +25,13 @@ public struct CalendarEvent: Sendable {
 
     public static func title(for info: RecordingInfo, end: Date, among events: [CalendarEvent]) -> String? {
         let appLinks = linksByNativeApp[info.appName] ?? allLinks
-        var candidates: [(title: String, rank: (Int, TimeInterval, TimeInterval))] = []
-        for event in events where event.hasTitle && event.isNear(info.start, end) {
-            guard let group = event.group(appLinks: appLinks) else { continue }
+        var candidates: [(title: String, rank: (Int, Int, TimeInterval, TimeInterval))] = []
+        for event in events where event.hasTitle && event.coversHalf(info.start, end, margin: margin) {
+            guard let linkGroup = event.linkGroup(appLinks: appLinks) else { continue }
+            let timeGroup = event.coversHalf(info.start, end, margin: 0) ? 0 : 1
             let overlap = max(0, event.overlap(info.start, end, margin: 0))
             let startDistance = abs(event.start.timeIntervalSince(info.start))
-            candidates.append((event.title, (group, -overlap, startDistance)))
+            candidates.append((event.title, (timeGroup, linkGroup, -overlap, startDistance)))
         }
         return candidates.min { $0.rank < $1.rank }?.title
     }
@@ -39,10 +40,10 @@ public struct CalendarEvent: Sendable {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    private func isNear(_ recordingStart: Date, _ recordingEnd: Date) -> Bool {
-        let eventDuration = end.timeIntervalSince(start) + 2 * Self.margin
+    private func coversHalf(_ recordingStart: Date, _ recordingEnd: Date, margin: TimeInterval) -> Bool {
+        let eventDuration = end.timeIntervalSince(start) + 2 * margin
         let shorterDuration = min(eventDuration, recordingEnd.timeIntervalSince(recordingStart))
-        let overlap = overlap(recordingStart, recordingEnd, margin: Self.margin)
+        let overlap = overlap(recordingStart, recordingEnd, margin: margin)
         return overlap > 0 && overlap * 2 >= shorterDuration
     }
 
@@ -50,7 +51,7 @@ public struct CalendarEvent: Sendable {
         min(end + margin, recordingEnd).timeIntervalSince(max(start - margin, recordingStart))
     }
 
-    private func group(appLinks: [String]) -> Int? {
+    private func linkGroup(appLinks: [String]) -> Int? {
         if hasLink(in: appLinks) { return 0 }
         if hasLink(in: Self.allLinks) { return nil }
         return hasOtherPeople ? 1 : 2
