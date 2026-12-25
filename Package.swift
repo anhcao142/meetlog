@@ -8,9 +8,12 @@ let package = Package(
         .target(name: "MeetlogCore"),
         .target(name: "MeetlogAudio", dependencies: ["MeetlogCore"]),
         .target(name: "MeetlogSpeech", dependencies: ["MeetlogCore"]),
-        .executableTarget(name: "Meetlog", dependencies: ["MeetlogCore", "MeetlogAudio", "MeetlogSpeech"]),
+        .target(name: "MeetlogSearch", dependencies: ["MeetlogCore"]),
+        .executableTarget(
+            name: "Meetlog", dependencies: ["MeetlogCore", "MeetlogAudio", "MeetlogSpeech", "MeetlogSearch"]),
         .testTarget(name: "MeetlogCoreTests", dependencies: ["MeetlogCore"]),
         .testTarget(name: "MeetlogAudioTests", dependencies: ["MeetlogAudio"]),
         .testTarget(name: "MeetlogSpeechTests", dependencies: ["MeetlogSpeech"]),
+        .testTarget(name: "MeetlogSearchTests", dependencies: ["MeetlogSearch"]),
     ]
 )

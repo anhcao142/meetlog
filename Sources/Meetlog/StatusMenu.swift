@@ -12,9 +12,11 @@ final class StatusMenu {
     private let recordingImage = StatusMenu.templateImage("menubar-recording", description: "Meetlog, recording")
 
     init(target: AppDelegate) {
+        let searchItem = NSMenuItem(
+            title: "Search Transcripts…", action: #selector(AppDelegate.searchTranscripts), keyEquivalent: "f")
         let folderItem = NSMenuItem(
             title: "Open Transcripts Folder", action: #selector(AppDelegate.openTranscriptsFolder), keyEquivalent: "")
-        for item in [stopItem, liveItem, folderItem] {
+        for item in [stopItem, liveItem, searchItem, folderItem] {
             item.target = target
         }
         statusLine.isEnabled = false
@@ -26,6 +28,7 @@ final class StatusMenu {
             statusLine,
             stopItem,
             liveItem,
+            searchItem,
             folderItem,
             .separator(),
             NSMenuItem(title: "Quit Meetlog", action: #selector(NSApplication.terminate), keyEquivalent: "q"),

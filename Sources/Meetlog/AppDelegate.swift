@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import MeetlogSearch
 import MeetlogSpeech
 import os
 
@@ -16,9 +17,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         onProblem: { [unowned self] problem in show(problem) })
     private lazy var writer = TranscriptWriter(
         transcriptsURL: transcriptsURL,
-        onChange: { [unowned self] in refresh() },
+        onChange: { [unowned self] in
+            refresh()
+            searchWindow?.sync()
+        },
         onProblem: { [unowned self] problem in show(problem) })
     private var liveWindow: LiveWindow?
+    private var searchWindow: SearchWindow?
     private var problem: Problem?
     private var activity: (any NSObjectProtocol)?
 
@@ -60,6 +65,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         liveWindow?.show()
         recording.startTranscription()
+    }
+
+    @objc func searchTranscripts() {
+        if searchWindow == nil {
+            let indexURL = recordingsURL.deletingLastPathComponent()
+                .appending(path: "search.sqlite", directoryHint: .notDirectory)
+            let index = SearchIndex(file: indexURL, transcriptsURL: transcriptsURL, timeZone: .current)
+            searchWindow = SearchWindow(index: index) { [unowned self] in searchWindow = nil }
+        }
+        searchWindow?.show()
     }
 
     @objc func openTranscriptsFolder() {
@@ -145,11 +160,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// A menu bar app shows no main menu, but without one Command-C, Command-A and Command-W do nothing
-    /// in its windows.
+    /// A menu bar app shows no main menu, but without one Command-C, Command-V, Command-A and Command-W do
+    /// nothing in its windows.
     private func shortcutMenu() -> NSMenu {
         let shortcuts = NSMenu()
+        shortcuts.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
         shortcuts.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        shortcuts.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         shortcuts.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         shortcuts.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         let shortcutsItem = NSMenuItem()

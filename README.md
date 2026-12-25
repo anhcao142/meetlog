@@ -53,8 +53,8 @@ To get one folder per company, create the file `companies.json` in the `Meetlog`
 }
 ```
 
-The calendar event of the meeting decides first, by the email domain of its calendar account, then of its
-organizer. The app comes next, but it comes before an event with no meeting link and no other people, such as
+The calendar event of the meeting decides first, by the email domain of its calendar account, then of your
+address in the invitation, then of its organizer. The app comes next, but it comes before an event with no meeting link and no other people, such as
 focus time. A transcript that fits no company goes to the `Unsorted` folder.
 
 `emailDomains` and `apps` are optional. `apps` accepts `Microsoft Teams`, `Zoom`, `Slack`, `Google Chrome`,
@@ -62,6 +62,20 @@ focus time. A transcript that fits no company goes to the `Unsorted` folder.
 
 Without the file, transcripts go straight into the `Meetlog` folder. Meetlog reads the file for every new
 transcript, never changes it, and does not move older transcripts.
+
+### Search
+
+Choose **Search Transcripts…** in the menu to find a past meeting and read it. The search looks at the titles,
+the names of the speakers and everything that was said, in all companies or in one. The best matches come first,
+and among similar ones the newest.
+
+- Other forms of a word are found too: "deploy" also finds "deployed".
+- Put words in quotes to find them next to each other: `"budget review"`.
+- When no transcript has all the words, you see those that have some of them.
+
+For a fast search, Meetlog keeps an index with a copy of the text in `Library/Application Support/Meetlog`, on your
+Mac only. A transcript you delete leaves the index the next time you open the search. You can also delete the file
+`search.sqlite` there at any time, and Meetlog builds it again.
 
 ## Privacy
 
@@ -83,8 +97,8 @@ macOS asks for three permissions:
 
 You can change them in System Settings > Privacy & Security.
 
-One more permission is optional, and Meetlog never asks for it. It is only for the names in Google Meet
-calls in Chrome. In System Settings > Privacy & Security > System & App Protection Override, add Meetlog
+One more permission is optional, and Meetlog never asks for it. It is only for Google Meet calls in Chrome:
+for the names, and to find the calendar event by the link of the call. In System Settings > Privacy & Security > System & App Protection Override, add Meetlog
 with the + button. Choosing only Google Chrome is enough. Meetlog reads only Meet pages.
 
 ## Build and install
