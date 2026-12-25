@@ -88,9 +88,14 @@ public final class MeetingAppWatcher {
         let objectIDs = Set(processes.map(\.objectID))
         processListeners = processListeners.filter { objectIDs.contains($0.key) }
         for objectID in objectIDs where processListeners[objectID] == nil {
-            let selectors = [kAudioProcessPropertyIsRunningInput, kAudioProcessPropertyIsRunningOutput]
-            processListeners[objectID] = selectors.map { selector in
-                PropertyListener(objectID, selector, queue: .main) { [weak self] in
+            // macOS sends no change events for IsRunningInput and IsRunningOutput, although their values change.
+            let changes = [
+                (kAudioProcessPropertyIsRunning, kAudioObjectPropertyScopeGlobal),
+                (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput),
+                (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput),
+            ]
+            processListeners[objectID] = changes.map { selector, scope in
+                PropertyListener(objectID, selector, scope: scope, queue: .main) { [weak self] in
                     MainActor.assumeIsolated { self?.refresh() }
                 }
             }
