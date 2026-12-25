@@ -44,7 +44,7 @@ public struct CalendarEvent: Sendable {
         return candidates.min { $0.rank < $1.rank }?.event
     }
 
-    func isMeeting(in appName: String) -> Bool {
+    public func isMeeting(in appName: String) -> Bool {
         hasOtherPeople || hasLink(in: Self.appLinks(for: appName))
     }
 

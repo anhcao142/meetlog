@@ -123,7 +123,7 @@ final class TranscriptWriter {
     }
 
     @concurrent
-    private nonisolated static func readings(in folder: RecordingFolder) async -> [SpeakerReading] {
+    nonisolated static func readings(in folder: RecordingFolder) async -> [SpeakerReading] {
         do {
             return try SpeakerFile.readings(in: folder)
         } catch {

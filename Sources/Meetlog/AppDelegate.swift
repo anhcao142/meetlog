@@ -1,20 +1,29 @@
 import AVFoundation
 import AppKit
+import MeetlogCore
 import MeetlogSearch
 import MeetlogSpeech
+import ServiceManagement
+import UserNotifications
 import os
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private static let usualMeetingLength: TimeInterval = 30 * 60
+
     private let recordingsURL: URL
     private let transcriptsURL = URL.homeDirectory.appending(path: "Meetlog", directoryHint: .isDirectory)
 
     private lazy var statusMenu = StatusMenu(target: self)
+    private lazy var notifier = Notifier { [unowned self] in statusMenu.open() }
     private lazy var recorder = MeetingRecorder(
         recordingsURL: recordingsURL,
         onStart: { [unowned self] in recordingStarted() },
-        onStop: { [unowned self] recording in writer.write(recording) },
-        onProblem: { [unowned self] problem in show(problem) })
+        onStop: { [unowned self] recording in recordingStopped(recording) },
+        onProblem: { [unowned self] problem in
+            announcedProblems = []
+            show(problem)
+        })
     private lazy var writer = TranscriptWriter(
         transcriptsURL: transcriptsURL,
         onChange: { [unowned self] in
@@ -29,6 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var liveWindow: LiveWindow?
     private var searchWindow: SearchWindow?
     private var problem: Problem?
+    private var announcedProblems: Set<Problem> = []
+    private var recordingTimer: Timer?
+    private var isRecordingChecked = false
     private var activity: (any NSObjectProtocol)?
 
     init(recordingsURL: URL) {
@@ -37,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = shortcutMenu()
+        UNUserNotificationCenter.current().delegate = notifier
         refresh()
         excludeRecordingsFromBackups()
         writeUnfinishedRecordings()
@@ -45,16 +58,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             await AVCaptureDevice.requestAccess(for: .audio)
             refresh()
             await MeetingCalendar.requestAccess()
+            await notifier.requestAccess()
         }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        notifier.removeRecording()
         MeetingCaptures.finishBeforeQuit(recorder.recording?.captures)
         SpeakerReader.finishBeforeQuit(recorder.recording?.speakerReader)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        refresh()
+        showStatus()
+        statusMenu.showStartAtLogin(isOn: SMAppService.mainApp.status == .enabled)
     }
 
     @objc func stopRecording() {
@@ -86,6 +102,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         NSWorkspace.shared.open(transcriptsURL)
+    }
+
+    @objc func toggleStartAtLogin() {
+        let loginItem = SMAppService.mainApp
+        do {
+            if loginItem.status == .enabled {
+                try loginItem.unregister()
+            } else {
+                try loginItem.register()
+            }
+        } catch {
+            let failure = error as NSError
+            logger.error(
+                "Start at login was not changed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
+        }
+        if loginItem.status == .requiresApproval {
+            SMAppService.openSystemSettingsLoginItems()
+        }
     }
 
     private func excludeRecordingsFromBackups() {
@@ -120,7 +154,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func recordingStarted() {
         problem = nil
+        announcedProblems = []
         refresh()
+        isRecordingChecked = false
+        let timer = Timer(
+            fireAt: Date() + 3, interval: 5, target: self, selector: #selector(checkRecording), userInfo: nil,
+            repeats: true)
+        timer.tolerance = 1
+        RunLoop.main.add(timer, forMode: .common)
+        recordingTimer = timer
+    }
+
+    private func recordingStopped(_ recording: Recording) {
+        recordingTimer?.invalidate()
+        recordingTimer = nil
+        notifier.removeRecording()
+        writer.write(recording)
+    }
+
+    @objc private func checkRecording() {
+        refresh()
+        guard !isRecordingChecked, let recording = recorder.recording else { return }
+        isRecordingChecked = true
+        Task { await announce(recording) }
+    }
+
+    private func announce(_ recording: Recording) async {
+        let info = recording.info
+        let readings = await TranscriptWriter.readings(in: recording.folder)
+        // With the current time as the end, a meeting that is about to finish would win over the one about to start.
+        let event = await MeetingCalendar.event(
+            for: info, end: info.start + Self.usualMeetingLength, meetCode: SpeakerReading.meetCode(in: readings))
+        guard recorder.recording === recording, currentProblem == nil else { return }
+        var callName = "a call in \(info.appName)"
+        if let event, event.isMeeting(in: info.appName) {
+            callName = event.title
+        }
+        notifier.announceRecording(callName: callName)
     }
 
     private func show(_ newProblem: Problem) {
@@ -129,8 +199,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func refresh() {
-        statusMenu.show(status: statusText, isRecording: recorder.recording != nil)
+        showStatus()
         updateActivity()
+        announceProblem()
+    }
+
+    private func showStatus() {
+        statusMenu.show(status: statusText, isRecording: recorder.recording != nil)
+    }
+
+    private func announceProblem() {
+        guard let currentProblem, currentProblem != .liveTranscriptStopped else { return }
+        guard !announcedProblems.contains(currentProblem) else { return }
+        announcedProblems.insert(currentProblem)
+        notifier.announceProblem()
     }
 
     private var currentProblem: Problem? {

@@ -44,7 +44,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>NSAudioCaptureUsageDescription</key>
     <string>Meetlog records the sound of your meeting app to write down what the other people say. The sound stays on this Mac and is deleted after the text is saved.</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>Meetlog reads your meetings to name the transcripts and find their company. It never changes your calendar.</string>
+    <string>Meetlog reads your meetings to name the transcripts, find their company and show the name of a meeting in a notification. It never changes your calendar.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>Meetlog records your microphone during a meeting to write down what you say. The sound stays on this Mac and is deleted after the text is saved.</string>
 </dict>

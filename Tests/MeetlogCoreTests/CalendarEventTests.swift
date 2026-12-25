@@ -37,6 +37,11 @@ import Testing
         #expect(title("Zoom", from: 29, to: 58, among: events) == "Second")
     }
 
+    @Test func prefersMeetingAboutToStartToOneAboutToEnd() {
+        let events = [event("First", -30, 0), event("Second", 0, 30)]
+        #expect(title("Zoom", from: -2, to: 28, among: events) == "Second")
+    }
+
     @Test func prefersShortMeetingWithLinkToFocusTime() {
         let events = [event("Focus time", -60, 180), event("Standup", 0, 15, link: zoomLink)]
         #expect(title("Zoom", from: 0, to: 25, among: events) == "Standup")

@@ -20,6 +20,9 @@ In a browser, "Others" is the sound of every tab, not only the meeting.
 
 Meetlog records one app at a time.
 
+A few seconds after a recording starts, a notification tells you that Meetlog is taking notes. It shows the
+name of the meeting.
+
 To end a recording early, choose **Stop Recording** in the menu. The same call is not recorded again.
 
 If you mute yourself inside the meeting app, what you say may still be recorded as "Me", because some
@@ -89,13 +92,17 @@ Meetlog only listens. It does not mute your call or change your sound settings.
 macOS asks for three permissions:
 
 1. **Microphone**, when Meetlog opens for the first time.
-2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts and to
-   find their company, and never changes your calendar. If you refuse, transcripts have the name of the app,
-   and only the app can tell the company.
+2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts, to
+   find their company and to show the name of a meeting in a notification, and never changes your calendar. If
+   you refuse, transcripts have the name of the app, and only the app can tell the company.
 3. **System audio recording**, when the first meeting starts. Meetlog uses it only for the sound of the
    meeting app.
 
 You can change them in System Settings > Privacy & Security.
+
+Right after the calendar, macOS also asks if Meetlog may send notifications. This is optional. Meetlog tells
+you when it starts to record and when something is wrong. macOS hides the banners in a Focus mode. System
+Settings > Notifications also has a setting to hide them while you mirror or share the display.
 
 One more permission is optional, and Meetlog never asks for it. It is only for Google Meet calls in Chrome:
 for the names, and to find the calendar event by the link of the call. In System Settings > Privacy & Security > System & App Protection Override, add Meetlog
@@ -107,6 +114,7 @@ You need macOS 26 or later and Xcode 26 or later.
 
 1. Run `scripts/bundle.sh`. It builds `build/Meetlog.app`.
 2. Copy `build/Meetlog.app` to `/Applications` and open it.
+3. To open Meetlog by itself when you log in, choose **Start at Login** in the menu.
 
 The script signs the app ad hoc, so macOS asks for the permissions again after each build. To keep them,
 set `MEETLOG_CERTIFICATE` to the name of a code signing certificate in your keychain before you run it.
