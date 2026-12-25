@@ -99,6 +99,22 @@ import Testing
         #expect(MeetPage.isMeet(URL(string: url)) == isMeet)
     }
 
+    @Test(arguments: [
+        ("https://meet.google.com/abc-defg-hij", "abc-defg-hij"),
+        ("https://meet.google.com/ABC-defg-hij?authuser=0", "abc-defg-hij"),
+        ("https://meet.google.com/abc-defg-hij/", "abc-defg-hij"),
+        ("https://meet.google.com/", nil),
+        ("https://meet.google.com/landing", nil),
+        ("https://meet.google.com/landing/abc-defg-hij", nil),
+        ("https://meet.google.com/landing?next=https://meet.google.com/abc-defg-hij", nil),
+        ("https://meet.google.com/abc-defg-hijk", nil),
+        ("https://example.com/abc-defg-hij", nil),
+        ("about:blank", nil),
+    ])
+    func readsTheCodeOfACall(url: String, code: String?) {
+        #expect(MeetPage.code(in: URL(string: url)) == code)
+    }
+
     @Test func recognizesTheBlankPage() {
         #expect(MeetPage.isBlank(URL(string: "about:blank")))
         #expect(!MeetPage.isBlank(URL(string: "about:version")))

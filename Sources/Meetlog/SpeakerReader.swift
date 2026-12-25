@@ -78,7 +78,8 @@ final class SpeakerReader: @unchecked Sendable {
                 deadline: .now() + Self.readInterval, repeating: Self.readInterval, leeway: Self.timerLeeway)
         }
         do {
-            try file.withLock { try $0?.add(SpeakerReading(time: time, people: people)) }
+            let reading = SpeakerReading(time: time, people: people, meetCode: windows.meetCode)
+            try file.withLock { try $0?.add(reading) }
         } catch {
             logger.error("Speaker names were not stored: \(error, privacy: .public)")
             end()

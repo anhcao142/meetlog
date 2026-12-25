@@ -24,12 +24,15 @@ final class MeetWindows {
     private let isStopped: () -> Bool
     private var wasPageTreeOpen: [AXUIElement: Bool] = [:]
     private var pages: [AXUIElement: Page] = [:]
+    private var meetCodes: Set<String> = []
 
     init(isStopped: @escaping () -> Bool) {
         self.isStopped = isStopped
     }
 
     var hasFoundMeet: Bool { !wasPageTreeOpen.isEmpty }
+
+    var meetCode: String? { meetCodes.count == 1 ? meetCodes.first : nil }
 
     func visibleElements() throws -> [PageElement]? {
         let windows = try callWindows()
@@ -57,6 +60,8 @@ final class MeetWindows {
     }
 
     private func callWindows() throws -> [Window] {
+        meetCodes = []
+        var openCodes: Set<String> = []
         var callWindows: [Window] = []
         for process in NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeID) {
             try checkNotStopped()
@@ -66,7 +71,11 @@ final class MeetWindows {
                 try checkNotStopped()
                 let names = [kAXDocumentAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXMainAttribute]
                 guard let values = try window.valuesIfPresent(of: names) else { continue }
-                guard try isInCall(app, document: values[kAXDocumentAttribute] as? String) else { continue }
+                let url = (values[kAXDocumentAttribute] as? String).flatMap { URL(string: $0) }
+                if let code = MeetPage.code(in: url) {
+                    openCodes.insert(code)
+                }
+                guard try isInCall(app, url: url) else { continue }
                 guard let frame = AXUIElement.frame(in: values) else { continue }
                 callWindows.append(
                     Window(
@@ -76,11 +85,11 @@ final class MeetWindows {
                         isMain: values[kAXMainAttribute] as? Bool ?? false))
             }
         }
+        meetCodes = openCodes
         return callWindows
     }
 
-    private func isInCall(_ app: AXUIElement, document: String?) throws -> Bool {
-        let url = document.flatMap { URL(string: $0) }
+    private func isInCall(_ app: AXUIElement, url: URL?) throws -> Bool {
         if MeetPage.isMeet(url) {
             try openPageTree(of: app)
             return true

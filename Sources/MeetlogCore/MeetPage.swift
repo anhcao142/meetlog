@@ -1,6 +1,7 @@
 import Foundation
 
 public enum MeetPage {
+    private static let host = "meet.google.com"
     // Google can rename these classes with any release of Meet.
     public static let buttonsClass = "tTdl5d"
     static let tileClass = "oZRSLe"
@@ -11,7 +12,17 @@ public enum MeetPage {
     static let ownRowText = "(You)"
 
     public static func isMeet(_ url: URL?) -> Bool {
-        url?.host() == "meet.google.com"
+        url?.host() == host
+    }
+
+    public static func code(in url: URL?) -> String? {
+        guard let url, isMeet(url), let firstPart = url.pathComponents.dropFirst().first else { return nil }
+        return codes(in: "\(host)/\(firstPart)").first
+    }
+
+    static func codes(in text: String) -> Set<String> {
+        let link = /meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?![\w-])/.ignoresCase()
+        return Set(text.matches(of: link).map { $0.1.lowercased() })
     }
 
     public static func isBlank(_ url: URL?) -> Bool {

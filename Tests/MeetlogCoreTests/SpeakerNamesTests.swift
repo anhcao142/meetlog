@@ -14,7 +14,7 @@ import Testing
         if let speaking {
             tiles.append(MeetTile(name: speaking, isOwn: false, meter: .sound, isLastSpeaker: false))
         }
-        return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: ownNames))
+        return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: ownNames), meetCode: nil)
     }
 
     private func marked(_ time: TimeInterval, _ name: String) -> SpeakerReading {
@@ -22,11 +22,11 @@ import Testing
             MeetTile(name: name, isOwn: false, meter: .none, isLastSpeaker: true),
             MeetTile(name: "Cleo", isOwn: false, meter: .silent, isLastSpeaker: false),
         ]
-        return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: []))
+        return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: []), meetCode: nil)
     }
 
     private func unknown(_ time: TimeInterval) -> SpeakerReading {
-        SpeakerReading(time: time, people: nil)
+        SpeakerReading(time: time, people: nil, meetCode: nil)
     }
 
     private func names(_ segments: [Segment], _ readings: [SpeakerReading]) -> [String?] {

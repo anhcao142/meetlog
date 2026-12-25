@@ -90,9 +90,39 @@ import Testing
 
     @Test func survivesJSON() throws {
         let people = CallPeople(tiles: [tile("Anna", meter: .sound), tile("Ben")], ownNames: ["Me Myself"])
-        for reading in [SpeakerReading(time: 1.25, people: people), SpeakerReading(time: 2, people: nil)] {
+        let readings = [
+            SpeakerReading(time: 1.25, people: people, meetCode: "abc-defg-hij"),
+            SpeakerReading(time: 2, people: nil, meetCode: nil),
+        ]
+        for reading in readings {
             let data = try JSONEncoder().encode(reading)
             #expect(try JSONDecoder().decode(SpeakerReading.self, from: data) == reading)
         }
+    }
+
+    private func meetCode(_ codes: [(time: TimeInterval, code: String?)]) -> String? {
+        SpeakerReading.meetCode(
+            in: codes.map { SpeakerReading(time: $0.time, people: nil, meetCode: $0.code) })
+    }
+
+    @Test func callHasTheCodeWithTheMostTime() {
+        let readings: [(TimeInterval, String?)] = [
+            (0, "xyz-uvwx-rst"), (0.5, "xyz-uvwx-rst"), (1, "xyz-uvwx-rst"), (1.5, "abc-defg-hij"),
+            (3, "abc-defg-hij"), (4.5, nil), (6, nil), (7.5, nil), (9, nil),
+        ]
+        #expect(meetCode(readings) == "abc-defg-hij")
+    }
+
+    @Test func gapBetweenReadingsCountsForAShortTime() {
+        let readings: [(TimeInterval, String?)] = [
+            (0, "xyz-uvwx-rst"), (600, "abc-defg-hij"), (601.5, "abc-defg-hij"), (603, nil),
+        ]
+        #expect(meetCode(readings) == "abc-defg-hij")
+    }
+
+    @Test func callWithoutCodesHasNone() {
+        #expect(meetCode([]) == nil)
+        #expect(meetCode([(0, nil), (1.5, nil)]) == nil)
+        #expect(meetCode([(0, nil), (1.5, "abc-defg-hij")]) == "abc-defg-hij")
     }
 }

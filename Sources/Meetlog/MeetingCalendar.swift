@@ -11,14 +11,14 @@ enum MeetingCalendar {
         }
     }
 
-    @concurrent static func event(for info: RecordingInfo, end: Date) async -> CalendarEvent? {
+    @concurrent static func event(for info: RecordingInfo, end: Date, meetCode: String?) async -> CalendarEvent? {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
         guard end >= info.start else { return nil }
         let store = EKEventStore()
         let predicate = store.predicateForEvents(
             withStart: info.start - CalendarEvent.margin, end: end + CalendarEvent.margin, calendars: nil)
         let events = store.events(matching: predicate).compactMap(calendarEvent)
-        return CalendarEvent.event(for: info, end: end, among: events)
+        return CalendarEvent.event(for: info, end: end, meetCode: meetCode, among: events)
     }
 
     private static func calendarEvent(_ event: EKEvent) -> CalendarEvent? {

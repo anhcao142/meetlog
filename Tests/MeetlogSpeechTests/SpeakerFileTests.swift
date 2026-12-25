@@ -6,7 +6,12 @@ import Testing
 struct SpeakerFileTests {
     private func reading(_ time: TimeInterval, _ name: String) -> SpeakerReading {
         let tile = MeetTile(name: name, isOwn: false, meter: .sound, isLastSpeaker: false)
-        return SpeakerReading(time: time, people: CallPeople(tiles: [tile], ownNames: ["Me Myself"]))
+        return SpeakerReading(
+            time: time, people: CallPeople(tiles: [tile], ownNames: ["Me Myself"]), meetCode: "abc-defg-hij")
+    }
+
+    private func unknown(_ time: TimeInterval, meetCode: String? = nil) -> SpeakerReading {
+        SpeakerReading(time: time, people: nil, meetCode: meetCode)
     }
 
     private func url(in folder: RecordingFolder) -> URL {
@@ -21,7 +26,7 @@ struct SpeakerFileTests {
 
     @Test func readingsComeBackFromAPrivateFile() async throws {
         try await withFolder { folder in
-            let readings = [reading(1, "Anna"), SpeakerReading(time: 2, people: nil), reading(3, "Ben")]
+            let readings = [reading(1, "Anna"), unknown(2), reading(3, "Ben")]
             var file = SpeakerFile(folder: folder)
 
             for reading in readings {
@@ -43,11 +48,46 @@ struct SpeakerFileTests {
                 try file.add(reading(time, "Anna"))
             }
             try file.add(reading(2.75, "Ben"))
-            try file.add(SpeakerReading(time: 3, people: nil))
-            try file.add(SpeakerReading(time: 3.5, people: nil))
-            try file.add(SpeakerReading(time: 4.5, people: nil))
+            try file.add(unknown(3))
+            try file.add(unknown(3.5))
+            try file.add(unknown(4.5))
 
             #expect(try SpeakerFile.readings(in: folder).map(\.time) == [0, 1.5, 2.75, 3, 4.5])
+        }
+    }
+
+    @Test func writesAChangedCodeAtOnceWhileNobodyIsKnown() async throws {
+        try await withFolder { folder in
+            var file = SpeakerFile(folder: folder)
+            let changes = [
+                unknown(0, meetCode: "abc-defg-hij"),
+                unknown(0.5),
+                unknown(1, meetCode: "xyz-uvwx-rst"),
+            ]
+
+            for reading in changes {
+                try file.add(reading)
+            }
+            try file.add(unknown(1.5, meetCode: "xyz-uvwx-rst"))
+
+            #expect(try SpeakerFile.readings(in: folder) == changes)
+        }
+    }
+
+    @Test func linesWithoutCodeAreRead() async throws {
+        try await withFolder { folder in
+            let lines = """
+                {"time":1,"people":{"ownNames":["Me Myself"],"otherNames":["Anna"]}}
+                {"time":2}
+
+                """
+            try Data(lines.utf8).write(to: url(in: folder))
+
+            let readings = try SpeakerFile.readings(in: folder)
+
+            #expect(readings.map(\.time) == [1, 2])
+            #expect(readings.map(\.people?.otherNames) == [["Anna"], nil])
+            #expect(readings.map(\.meetCode) == [nil, nil])
         }
     }
 

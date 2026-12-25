@@ -1,12 +1,30 @@
 import Foundation
 
 public struct SpeakerReading: Codable, Sendable, Equatable {
+    private static let holdLimit: TimeInterval = 2
+
     public let time: TimeInterval
     public let people: CallPeople?
+    public let meetCode: String?
 
-    public init(time: TimeInterval, people: CallPeople?) {
+    public init(time: TimeInterval, people: CallPeople?, meetCode: String?) {
         self.time = time
         self.people = people
+        self.meetCode = meetCode
+    }
+
+    public static func meetCode(in readings: [SpeakerReading]) -> String? {
+        var durations: [String: TimeInterval] = [:]
+        for (index, reading) in readings.enumerated() {
+            guard let meetCode = reading.meetCode else { continue }
+            durations[meetCode, default: 0] += holdTime(at: index, in: readings)
+        }
+        return durations.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
+    }
+
+    static func holdTime(at index: Int, in readings: [SpeakerReading]) -> TimeInterval {
+        guard index + 1 < readings.count else { return holdLimit }
+        return min(holdLimit, readings[index + 1].time - readings[index].time)
     }
 }
 

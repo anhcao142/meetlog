@@ -33,7 +33,8 @@ public struct SpeakerFile: Sendable {
     }
 
     private func isDue(_ reading: SpeakerReading) -> Bool {
-        guard let lastReading, lastReading.people == reading.people else { return true }
-        return reading.time - lastReading.time >= Self.repeatInterval
+        guard let lastReading else { return true }
+        let isChanged = lastReading.people != reading.people || lastReading.meetCode != reading.meetCode
+        return isChanged || reading.time - lastReading.time >= Self.repeatInterval
     }
 }

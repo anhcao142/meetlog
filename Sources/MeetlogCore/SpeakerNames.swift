@@ -1,7 +1,6 @@
 import Foundation
 
 public enum SpeakerNames {
-    private static let holdLimit: TimeInterval = 2
     // Meet marks a speaker 0.5 to 0.9 s after the speech starts.
     private static let readingDelay: TimeInterval = 0.6
     // Meet leaves the last speaker mark on a person who stopped, so it can name the wrong person in a short line.
@@ -37,11 +36,8 @@ public enum SpeakerNames {
         var turns: [Turn] = []
         for (index, reading) in readings.enumerated() {
             guard let speaker = reading.people?.activeSpeaker else { continue }
-            var holdTime = holdLimit
-            if index + 1 < readings.count {
-                holdTime = min(holdTime, readings[index + 1].time - reading.time)
-            }
             let start = reading.time - readingDelay
+            let holdTime = SpeakerReading.holdTime(at: index, in: readings)
             turns.append(Turn(speaker: speaker, start: start, end: start + holdTime))
         }
         return turns

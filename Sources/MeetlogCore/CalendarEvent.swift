@@ -27,15 +27,19 @@ public struct CalendarEvent: Sendable {
         self.emailDomains = emailDomains
     }
 
-    public static func event(for info: RecordingInfo, end: Date, among events: [CalendarEvent]) -> CalendarEvent? {
+    public static func event(
+        for info: RecordingInfo, end: Date, meetCode: String?, among events: [CalendarEvent]
+    ) -> CalendarEvent? {
         let appLinks = appLinks(for: info.appName)
-        var candidates: [(event: CalendarEvent, rank: (Int, Int, TimeInterval, TimeInterval))] = []
-        for event in events where event.hasTitle && event.coversHalf(info.start, end, margin: margin) {
+        var candidates: [(event: CalendarEvent, rank: (Int, Int, Int, TimeInterval, TimeInterval))] = []
+        for event in events where event.hasTitle {
+            guard let codeGroup = event.codeGroup(meetCode: meetCode) else { continue }
+            guard codeGroup == 0 || event.coversHalf(info.start, end, margin: margin) else { continue }
             guard let linkGroup = event.linkGroup(appLinks: appLinks) else { continue }
             let timeGroup = event.coversHalf(info.start, end, margin: 0) ? 0 : 1
             let overlap = max(0, event.overlap(info.start, end, margin: 0))
             let startDistance = abs(event.start.timeIntervalSince(info.start))
-            candidates.append((event, (timeGroup, linkGroup, -overlap, startDistance)))
+            candidates.append((event, (codeGroup, timeGroup, linkGroup, -overlap, startDistance)))
         }
         return candidates.min { $0.rank < $1.rank }?.event
     }
@@ -61,6 +65,12 @@ public struct CalendarEvent: Sendable {
 
     private func overlap(_ recordingStart: Date, _ recordingEnd: Date, margin: TimeInterval) -> TimeInterval {
         min(end + margin, recordingEnd).timeIntervalSince(max(start - margin, recordingStart))
+    }
+
+    private func codeGroup(meetCode: String?) -> Int? {
+        let eventCodes = MeetPage.codes(in: linkText)
+        guard let meetCode, !eventCodes.isEmpty else { return 1 }
+        return eventCodes.contains(meetCode) ? 0 : nil
     }
 
     private func linkGroup(appLinks: [String]) -> Int? {

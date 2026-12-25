@@ -66,7 +66,7 @@ struct RecordingFolderTests {
             try Data([1, 2]).write(to: folder.meFile)
             try Data([1, 2]).write(to: folder.othersFile)
             var speakerFile = SpeakerFile(folder: folder)
-            try speakerFile.add(SpeakerReading(time: 1, people: nil))
+            try speakerFile.add(SpeakerReading(time: 1, people: nil, meetCode: nil))
             let infoPath = folder.url.appending(path: "info.json").path(percentEncoded: false)
             try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: infoPath)
             defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: infoPath) }

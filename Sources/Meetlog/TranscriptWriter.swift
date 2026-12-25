@@ -75,8 +75,10 @@ final class TranscriptWriter {
             let isEmptyAndShort = segments.isEmpty && recording.duration < Recording.shortDuration
             if !isEmptyAndShort {
                 let info = recording.info
-                let event = await MeetingCalendar.event(for: info, end: info.start + recording.duration)
-                let namedSegments = await Self.named(segments, from: recording.folder)
+                let readings = await Self.readings(in: recording.folder)
+                let event = await MeetingCalendar.event(
+                    for: info, end: info.start + recording.duration, meetCode: SpeakerReading.meetCode(in: readings))
+                let namedSegments = await Self.named(segments, readings: readings)
                 let folder = await folder(for: info, event: event)
                 _ = try TranscriptStore.save(
                     namedSegments, info: info, title: event?.title, in: folder, timeZone: .current)
@@ -118,12 +120,17 @@ final class TranscriptWriter {
     }
 
     @concurrent
-    private nonisolated static func named(_ segments: [Segment], from folder: RecordingFolder) async -> [Segment] {
+    private nonisolated static func readings(in folder: RecordingFolder) async -> [SpeakerReading] {
         do {
-            return SpeakerNames.named(segments, readings: try SpeakerFile.readings(in: folder))
+            return try SpeakerFile.readings(in: folder)
         } catch {
             logger.error("Speaker names were not read: \(error, privacy: .public)")
-            return segments
+            return []
         }
+    }
+
+    @concurrent
+    private nonisolated static func named(_ segments: [Segment], readings: [SpeakerReading]) async -> [Segment] {
+        SpeakerNames.named(segments, readings: readings)
     }
 }
