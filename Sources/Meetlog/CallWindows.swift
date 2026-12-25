@@ -53,7 +53,7 @@ final class CallWindows {
     private var tabStrips: [AXUIElement: TabStrip] = [:]
     private var meetCodes: Set<String> = []
     private var isMeetShown = false
-    private var microphoneButtons: [AXUIElement: AXUIElement] = [:]
+    private var microphones: [AXUIElement: Microphone] = [:]
     private(set) var isMuted: Bool?
     private(set) var tabLabels: [String] = []
 
@@ -80,7 +80,6 @@ final class CallWindows {
         }
         let visibleIDs = Set(visibleWindows.map(\.element))
         pages = pages.filter { visibleIDs.contains($0.key) }
-        microphoneButtons = try microphoneButtons.filter { try isOpen($0.key) }
         var readings: [AXUIElement: WindowReading] = [:]
         for window in visibleWindows {
             readings[window.element] = try read(window)
@@ -92,34 +91,40 @@ final class CallWindows {
 
     private func updateMute(in windows: [Window], readings: [AXUIElement: WindowReading]) {
         for (window, reading) in readings {
-            microphoneButtons[window] = reading.microphone?.button
+            microphones[window] = reading.microphone
         }
         var mutes: [Bool?] = []
         for window in windows {
-            if let reading = readings[window.element] {
-                let hasCall = window.isMeet || reading.microphone != nil
-                if hasCall, !reading.hasLeftCall {
-                    mutes.append(reading.microphone?.isMuted)
-                }
-            } else if let button = microphoneButtons[window.element] {
-                mutes.append(try? isMuted(by: button))
-            } else if window.isMeet {
-                mutes.append(nil)
+            guard let reading = readings[window.element] else {
+                mutes += unseenMutes(of: window.element, isCoveredMeet: window.isMeet)
+                continue
+            }
+            let hasCall = window.isMeet || reading.microphone != nil
+            if hasCall, !reading.hasLeftCall {
+                mutes.append(reading.microphone?.isMuted)
             }
         }
-        // The picture in picture window belongs to the call of a hidden tab, whose own button can be out of date.
-        let hasPicture = app == .chrome && windows.contains { !$0.isMeet && readings[$0.element]?.microphone != nil }
-        if !hasPicture {
-            mutes += hiddenMutes(besides: windows)
+        let listedElements = Set(windows.map(\.element))
+        for window in microphones.keys where !listedElements.contains(window) {
+            mutes += unseenMutes(of: window, isCoveredMeet: false)
         }
         let hasLeftCall = readings.values.contains(where: \.hasLeftCall)
         isMuted = ReadableApp.isMuted(in: mutes, before: hasLeftCall ? nil : isMuted)
     }
 
-    private func hiddenMutes(besides windows: [Window]) -> [Bool] {
-        let listedElements = Set(windows.map(\.element))
-        let hiddenButtons = microphoneButtons.filter { !listedElements.contains($0.key) }.values
-        return hiddenButtons.compactMap { try? isMuted(by: $0) }
+    private func unseenMutes(of window: AXUIElement, isCoveredMeet: Bool) -> [Bool?] {
+        let lastMicrophone = microphones[window]
+        var microphone = lastMicrophone
+        if let button = lastMicrophone?.button {
+            do {
+                microphone = try self.microphone(of: button)
+                microphones[window] = microphone
+            } catch {
+                microphone = nil
+            }
+        }
+        return ReadableApp.mutes(
+            ofUnseen: microphone?.isMuted, lastRead: lastMicrophone?.isMuted, isCoveredMeet: isCoveredMeet)
     }
 
     func readTabs() throws {
@@ -137,7 +142,7 @@ final class CallWindows {
         tabLabels = labels
         if !isMeetShown, ChromeTab.isMeetClosed(labels: labels) {
             isMuted = nil
-            microphoneButtons = [:]
+            microphones = [:]
         }
     }
 
@@ -240,24 +245,24 @@ final class CallWindows {
 
     private func isWalkDue(_ page: Page) -> Bool {
         if page.nextWalk <= .now { return true }
-        return app.isWalkDue(
-            hasButton: page.microphoneButton != nil, isMuted: isMuted, isButtonElsewhere: !microphoneButtons.isEmpty)
+        return app.isWalkDue(hasButton: page.microphoneButton != nil, isMuted: isMuted)
     }
 
     private func read(_ page: Page) throws -> WindowReading? {
         var microphone: Microphone?
         if let button = page.microphoneButton {
-            guard let isMuted = try isMuted(by: button) else { return nil }
-            microphone = Microphone(button: button, isMuted: isMuted)
+            microphone = try self.microphone(of: button)
+            guard microphone != nil else { return nil }
         }
         guard let tiles = try knownTiles(of: page) else { return nil }
         return WindowReading(elements: tiles, microphone: microphone)
     }
 
-    private func isMuted(by button: AXUIElement) throws -> Bool? {
+    private func microphone(of button: AXUIElement) throws -> Microphone? {
         try checkNotStopped()
         let names = [kAXRoleAttribute, kAXDescriptionAttribute, kAXTitleAttribute]
-        return try button.valuesIfPresent(of: names).flatMap(isMuted(in:))
+        guard let values = try button.valuesIfPresent(of: names), let isMuted = isMuted(in: values) else { return nil }
+        return Microphone(button: button, isMuted: isMuted)
     }
 
     private func microphone(in elements: [AXUIElement]) throws -> Microphone? {

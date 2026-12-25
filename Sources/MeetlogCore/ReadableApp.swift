@@ -21,9 +21,15 @@ public enum ReadableApp: String, CaseIterable, Sendable {
         return true
     }
 
-    public func isWalkDue(hasButton: Bool, isMuted: Bool?, isButtonElsewhere: Bool) -> Bool {
-        if hasButton || isMuted != true { return false }
-        return self == .chrome || !isButtonElsewhere
+    // The page of a window that nobody sees is not updated for long, so only a changed label says something new.
+    public static func mutes(ofUnseen isMuted: Bool?, lastRead wasMuted: Bool?, isCoveredMeet: Bool) -> [Bool?] {
+        if let isMuted, isMuted != wasMuted { return [isMuted] }
+        return isCoveredMeet ? [nil] : []
+    }
+
+    public func isWalkDue(hasButton: Bool, isMuted: Bool?) -> Bool {
+        guard self == .chrome, !hasButton else { return false }
+        return isMuted == true
     }
 
     private var microphoneLabels: [String: Bool] {

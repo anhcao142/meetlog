@@ -70,17 +70,48 @@ import Testing
         }
     }
 
-    @Test func looksForAMissingButtonOnEveryTurnOnlyWhileMuted() {
-        for app in ReadableApp.allCases {
-            #expect(app.isWalkDue(hasButton: false, isMuted: true, isButtonElsewhere: false))
-            #expect(!app.isWalkDue(hasButton: true, isMuted: true, isButtonElsewhere: false))
-            #expect(!app.isWalkDue(hasButton: false, isMuted: false, isButtonElsewhere: false))
-            #expect(!app.isWalkDue(hasButton: false, isMuted: nil, isButtonElsewhere: false))
+    @Test(arguments: [true, false])
+    func oldLabelOfAnUnseenWindowDoesNotDecide(isMuted: Bool) {
+        for label in [isMuted, nil] {
+            #expect(ReadableApp.mutes(ofUnseen: label, lastRead: isMuted, isCoveredMeet: false) == [])
+            #expect(ReadableApp.mutes(ofUnseen: label, lastRead: isMuted, isCoveredMeet: true) == [nil])
         }
     }
 
-    @Test func otherTeamsWindowsWaitWhileOneHasTheButton() {
-        #expect(!ReadableApp.teams.isWalkDue(hasButton: false, isMuted: true, isButtonElsewhere: true))
-        #expect(ReadableApp.chrome.isWalkDue(hasButton: false, isMuted: true, isButtonElsewhere: true))
+    @Test(arguments: [true, false])
+    func changedLabelOfAnUnseenWindowDecides(isMuted: Bool) {
+        for isCoveredMeet in [true, false] {
+            let mutes = ReadableApp.mutes(ofUnseen: isMuted, lastRead: !isMuted, isCoveredMeet: isCoveredMeet)
+            #expect(mutes == [isMuted])
+            #expect(ReadableApp.isMuted(in: mutes, before: !isMuted) == isMuted)
+        }
+    }
+
+    @Test func coveredMeetWindowWithoutAButtonIsUnknown() {
+        #expect(ReadableApp.mutes(ofUnseen: nil, lastRead: nil, isCoveredMeet: true) == [nil])
+    }
+
+    @Test func oldMuteOfAHiddenTabDoesNotUndoAnUnmuteElsewhere() {
+        let hiddenTab = ReadableApp.mutes(ofUnseen: true, lastRead: true, isCoveredMeet: false)
+        #expect(ReadableApp.isMuted(in: [false] + hiddenTab, before: true) == false)
+        #expect(ReadableApp.isMuted(in: hiddenTab, before: false) == false)
+    }
+
+    @Test func coveredCallStaysUnmutedBehindAMutedPageBeforeJoining() {
+        let coveredCall = ReadableApp.mutes(ofUnseen: false, lastRead: false, isCoveredMeet: true)
+        #expect(ReadableApp.isMuted(in: [true] + coveredCall, before: false) == false)
+    }
+
+    @Test func smallTeamsWindowMutesWhileTheCoveredOneSaysUnmuted() {
+        let coveredCall = ReadableApp.mutes(ofUnseen: false, lastRead: false, isCoveredMeet: false)
+        #expect(ReadableApp.isMuted(in: [true] + coveredCall, before: false) == true)
+    }
+
+    @Test func looksForAMissingButtonOnEveryTurnOnlyInChromeWhileMuted() {
+        #expect(ReadableApp.chrome.isWalkDue(hasButton: false, isMuted: true))
+        #expect(!ReadableApp.chrome.isWalkDue(hasButton: true, isMuted: true))
+        #expect(!ReadableApp.chrome.isWalkDue(hasButton: false, isMuted: false))
+        #expect(!ReadableApp.chrome.isWalkDue(hasButton: false, isMuted: nil))
+        #expect(!ReadableApp.teams.isWalkDue(hasButton: false, isMuted: true))
     }
 }
