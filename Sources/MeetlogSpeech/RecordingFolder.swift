@@ -6,6 +6,7 @@ public struct RecordingFolder: Sendable, Hashable {
 
     public var meFile: URL { url.appending(path: "me.pcm", directoryHint: .notDirectory) }
     public var othersFile: URL { url.appending(path: "others.pcm", directoryHint: .notDirectory) }
+    var speakersFile: URL { url.appending(path: "speakers.jsonl", directoryHint: .notDirectory) }
     private var infoFile: URL { url.appending(path: "info.json", directoryHint: .notDirectory) }
 
     public static func create(in root: URL, info: RecordingInfo) throws -> RecordingFolder {
@@ -49,10 +50,10 @@ public struct RecordingFolder: Sendable, Hashable {
     }
 
     public func delete() throws {
-        // Audio goes first: a folder that lost only its info.json would keep the audio forever.
-        for audioFile in [meFile, othersFile] {
+        // These go first: a folder that lost only its info.json would keep the audio and the names forever.
+        for file in [meFile, othersFile, speakersFile] {
             do {
-                try FileManager.default.removeItem(at: audioFile)
+                try FileManager.default.removeItem(at: file)
             } catch CocoaError.fileNoSuchFile {
                 continue
             }

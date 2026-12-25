@@ -1,4 +1,5 @@
 import Foundation
+import MeetlogCore
 import MeetlogSpeech
 import os
 
@@ -75,8 +76,9 @@ final class TranscriptWriter {
             if !isEmptyAndShort {
                 let info = recording.info
                 let title = await MeetingCalendar.title(for: info, end: info.start + recording.duration)
+                let namedSegments = await Self.named(segments, from: recording.folder)
                 _ = try TranscriptStore.save(
-                    segments, info: info, title: title, in: transcriptsURL, timeZone: .current)
+                    namedSegments, info: info, title: title, in: transcriptsURL, timeZone: .current)
             }
         } catch {
             // The full error can hold the file path, and with it the title of the calendar event.
@@ -92,5 +94,15 @@ final class TranscriptWriter {
             onProblem(.audioKept)
         }
         return true
+    }
+
+    @concurrent
+    private nonisolated static func named(_ segments: [Segment], from folder: RecordingFolder) async -> [Segment] {
+        do {
+            return SpeakerNames.named(segments, readings: try SpeakerFile.readings(in: folder))
+        } catch {
+            logger.error("Speaker names were not read: \(error, privacy: .public)")
+            return segments
+        }
     }
 }

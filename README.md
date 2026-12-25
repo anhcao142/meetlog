@@ -32,6 +32,9 @@ apps keep the microphone open while you are muted.
 - A transcript is named after the meeting in your Mac calendar. Without a matching event, it has the name
   of the app.
 - English is the only language.
+- In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
+  allow it under Permissions. The lines say "Others" when the Meet tab is hidden behind another tab, when
+  its window is covered, or when Meetlog is not sure.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
 - Headphones give cleaner "Me" lines. With speakers, the microphone also hears the other people.
@@ -54,6 +57,10 @@ macOS asks for three permissions:
    meeting app.
 
 You can change them in System Settings > Privacy & Security.
+
+One more permission is optional, and Meetlog never asks for it. It is only for the names in Google Meet
+calls in Chrome. In System Settings > Privacy & Security > System & App Protection Override, add Meetlog
+with the + button. Choosing only Google Chrome is enough. Meetlog reads only Meet pages.
 
 ## Build and install
 

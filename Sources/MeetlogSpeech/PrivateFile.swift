@@ -14,6 +14,18 @@ public enum PrivateFile {
         }
     }
 
+    static func append(_ contents: Data, to url: URL) throws {
+        let file = try FileDescriptor.open(
+            FilePath(url.path(percentEncoded: false)),
+            .writeOnly,
+            options: [.create, .append],
+            permissions: .ownerReadWrite
+        )
+        _ = try file.closeAfter {
+            try file.writeAll(contents)
+        }
+    }
+
     static func flush(_ url: URL) throws {
         let item = try FileDescriptor.open(FilePath(url.path(percentEncoded: false)), .readOnly)
         try item.closeAfter {

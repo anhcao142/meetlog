@@ -60,11 +60,13 @@ struct RecordingFolderTests {
         }
     }
 
-    @Test func interruptedDeleteRemovesTheAudioBeforeTheInfo() async throws {
+    @Test func interruptedDeleteRemovesTheAudioAndTheSpeakersBeforeTheInfo() async throws {
         try await withTemporaryFolder { root in
             let folder = try RecordingFolder.create(in: root, info: sampleInfo)
             try Data([1, 2]).write(to: folder.meFile)
             try Data([1, 2]).write(to: folder.othersFile)
+            var speakerFile = SpeakerFile(folder: folder)
+            try speakerFile.add(SpeakerReading(time: 1, people: nil))
             let infoPath = folder.url.appending(path: "info.json").path(percentEncoded: false)
             try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: infoPath)
             defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: infoPath) }

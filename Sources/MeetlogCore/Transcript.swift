@@ -42,7 +42,8 @@ public enum Transcript {
         var lines: [String] = []
         for segment in segments.sorted(by: { $0.start < $1.start }) {
             let time = clock.string(from: start + segment.start)
-            lines.append("[\(time)] \(segment.speaker.rawValue): \(segment.text)")
+            let name = segment.name ?? segment.speaker.rawValue
+            lines.append("[\(time)] \(name): \(segment.text)")
         }
         return lines.joined(separator: "\n")
     }

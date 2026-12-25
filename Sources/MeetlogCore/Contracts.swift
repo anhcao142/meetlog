@@ -7,12 +7,14 @@ public enum Speaker: String, Sendable, CaseIterable {
 
 public struct Segment: Sendable, Equatable {
     public let speaker: Speaker
+    public let name: String?
     public let start: TimeInterval
     public let end: TimeInterval
     public let text: String
 
-    public init(speaker: Speaker, start: TimeInterval, end: TimeInterval, text: String) {
+    public init(speaker: Speaker, name: String? = nil, start: TimeInterval, end: TimeInterval, text: String) {
         self.speaker = speaker
+        self.name = name
         self.start = start
         self.end = end
         self.text = text

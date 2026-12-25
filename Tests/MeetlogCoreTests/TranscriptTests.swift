@@ -109,6 +109,26 @@ import Testing
         #expect(text == "[10:02:15] Me: Hi\n[10:03:20] Others: Hello there")
     }
 
+    @Test func linesHaveTheNameOfTheSpeaker() {
+        let segments = [
+            Segment(speaker: .others, name: "Anna", start: 0, end: 2, text: "Can we ship it on Friday?"),
+            me(4, 6, "Yes, I think so."),
+            others(8, 9, "Great"),
+        ]
+        let text = Transcript.lines(segments, start: start, timeZone: timeZone)
+        #expect(
+            text == """
+                [10:02:15] Anna: Can we ship it on Friday?
+                [10:02:19] Me: Yes, I think so.
+                [10:02:23] Others: Great
+                """)
+    }
+
+    @Test func dropsEchoOfANamedSpeaker() {
+        let voice = Segment(speaker: .others, name: "Anna", start: 0, end: 2, text: "that sounds good")
+        #expect(Transcript.withoutEcho([voice, me(0, 2, "that sounds good")]) == [voice])
+    }
+
     @Test func linesCrossMidnight() throws {
         let lateStart = try Date("2026-12-25T16:59:50Z", strategy: .iso8601)
         let text = Transcript.lines(

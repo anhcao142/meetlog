@@ -10,15 +10,17 @@ final class Recording {
     let info: RecordingInfo
     let folder: RecordingFolder
     let captures: MeetingCaptures?
+    let speakerReader: SpeakerReader?
     let liveJob: TranscriptionJob
     private(set) var hasStartedTranscription = false
     private(set) var hasLiveTranscriptFailed = false
     private var end: Date?
 
-    init(info: RecordingInfo, folder: RecordingFolder, captures: MeetingCaptures) {
+    init(info: RecordingInfo, folder: RecordingFolder, captures: MeetingCaptures, speakerReader: SpeakerReader?) {
         self.info = info
         self.folder = folder
         self.captures = captures
+        self.speakerReader = speakerReader
         liveJob = TranscriptionJob(folder: folder)
     }
 
@@ -26,6 +28,7 @@ final class Recording {
         info = try folder.info()
         self.folder = folder
         captures = nil
+        speakerReader = nil
         end = info.start + Self.audioDuration(of: folder)
         liveJob = TranscriptionJob(folder: folder)
     }
