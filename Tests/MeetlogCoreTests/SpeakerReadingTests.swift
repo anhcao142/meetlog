@@ -10,7 +10,7 @@ import Testing
     }
 
     private func speakingName(_ tiles: [MeetTile], ownNames: Set<String> = []) -> String? {
-        CallPeople(tiles: tiles, ownNames: ownNames).speakingName
+        CallPeople(tiles: tiles, ownNames: ownNames).activeSpeaker?.name
     }
 
     @Test func onlyMeterWithSoundSpeaks() {
@@ -42,6 +42,13 @@ import Testing
         #expect(speakingName([tile("Anna", isLastSpeaker: true), tile("Ben", meter: .silent)]) == "Anna")
     }
 
+    @Test func keepsTheEvidenceForTheSpeaker() {
+        let withSound = CallPeople(tiles: [tile("Anna", meter: .sound, isLastSpeaker: true)], ownNames: [])
+        #expect(withSound.activeSpeaker?.evidence == .meter)
+        let withCamera = CallPeople(tiles: [tile("Anna", isLastSpeaker: true)], ownNames: [])
+        #expect(withCamera.activeSpeaker?.evidence == .lastSpeakerMark)
+    }
+
     @Test func lastSpeakerWithSilentMeterDoesNotSpeak() {
         #expect(speakingName([tile("Anna", meter: .silent, isLastSpeaker: true), tile("Ben")]) == nil)
     }
@@ -64,7 +71,7 @@ import Testing
     @Test func sameNameIsOneName() {
         let people = CallPeople(tiles: [tile("Anna", meter: .sound), tile("Anna", meter: .sound)], ownNames: [])
         #expect(people.otherNames == ["Anna"])
-        #expect(people.speakingName == "Anna")
+        #expect(people.activeSpeaker?.name == "Anna")
     }
 
     @Test func leavesOutOwnNames() {
@@ -78,7 +85,7 @@ import Testing
         let people = CallPeople(tiles: tiles, ownNames: ["My Account"])
         #expect(people.ownNames == ["Me Myself", "My Account"])
         #expect(people.otherNames == ["Anna"])
-        #expect(people.speakingName == nil)
+        #expect(people.activeSpeaker == nil)
     }
 
     @Test func survivesJSON() throws {

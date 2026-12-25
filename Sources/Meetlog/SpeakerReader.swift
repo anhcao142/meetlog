@@ -68,6 +68,7 @@ final class SpeakerReader: @unchecked Sendable {
     }
 
     private func read() {
+        guard !isStopped else { return }
         let time = Date().timeIntervalSince(recordingStart)
         let wasSearching = !windows.hasFoundMeet
         let people = readPeople()

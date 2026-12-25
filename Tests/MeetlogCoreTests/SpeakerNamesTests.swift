@@ -17,6 +17,14 @@ import Testing
         return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: ownNames))
     }
 
+    private func marked(_ time: TimeInterval, _ name: String) -> SpeakerReading {
+        let tiles = [
+            MeetTile(name: name, isOwn: false, meter: .none, isLastSpeaker: true),
+            MeetTile(name: "Cleo", isOwn: false, meter: .silent, isLastSpeaker: false),
+        ]
+        return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: []))
+    }
+
     private func unknown(_ time: TimeInterval) -> SpeakerReading {
         SpeakerReading(time: time, people: nil)
     }
@@ -78,6 +86,33 @@ import Testing
     @Test func unknownReadingEndsATurn() {
         let readings = [reading(10.6, speaking: "Anna", silent: ["Ben"]), unknown(11.1)]
         #expect(names([others(10, 10.9), others(10, 12)], readings) == ["Anna", nil])
+    }
+
+    @Test func lastSpeakerMarkCountsForLongLinesOnly() {
+        let readings = [marked(10.5, "Anna"), marked(12, "Anna"), marked(13.5, "Anna")]
+        #expect(names([others(10, 11.75), others(10, 12), others(10, 14)], readings) == [nil, "Anna", "Anna"])
+    }
+
+    @Test func meterCountsForShortLinesBesideTheMark() {
+        let readings = [marked(10.5, "Anna"), reading(11, speaking: "Ben"), marked(12, "Anna")]
+        #expect(names([others(10.25, 11.25), others(9.9, 10.75)], readings) == ["Ben", nil])
+    }
+
+    @Test func markDoesNotAddToTheMeterInAShortLine() {
+        let readings = [marked(10.5, "Anna"), reading(11.5, speaking: "Anna", silent: ["Ben"]), unknown(12)]
+        #expect(names([others(10, 11.5)], readings) == [nil])
+    }
+
+    @Test func bothKindsOfEvidenceAddUpInALongLine() {
+        let readings = [marked(10.5, "Anna"), reading(11.5, speaking: "Anna", silent: ["Ben"]), unknown(12.5)]
+        #expect(names([others(10, 13)], readings) == ["Anna"])
+    }
+
+    @Test func meterOfSomeoneElseCountsAgainstTheMark() {
+        let readings = [
+            marked(10.5, "Anna"), marked(12, "Anna"), reading(12.5, speaking: "Ben"), unknown(13.5),
+        ]
+        #expect(names([others(10, 13), others(10, 12.5)], readings) == [nil, "Anna"])
     }
 
     @Test func onlyPersonKeepsTheNameWhileTheTabIsHidden() {

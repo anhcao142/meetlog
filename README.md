@@ -33,8 +33,8 @@ apps keep the microphone open while you are muted.
   of the app.
 - English is the only language.
 - In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
-  allow it under Permissions. The lines say "Others" when the Meet tab is hidden behind another tab, when
-  its window is covered, or when Meetlog is not sure.
+  allow it under Permissions. The lines say "Others" when Meetlog is not sure. In a call with several other
+  people, that includes the time when the Meet tab is hidden behind another tab or its window is covered.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
 - Headphones give cleaner "Me" lines. With speakers, the microphone also hears the other people.

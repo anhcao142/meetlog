@@ -17,7 +17,7 @@ final class MeetWindows {
     }
 
     private struct Page {
-        let tileRoots: [AXUIElement]
+        let tilePlaces: TilePlaces<AXUIElement>
         let nextWalk: ContinuousClock.Instant
     }
 
@@ -34,9 +34,14 @@ final class MeetWindows {
     func visibleElements() throws -> [PageElement]? {
         let windows = try callWindows()
         let listedWindows = windows.isEmpty ? [] : Self.listedWindows()
+        let displays = windows.isEmpty ? [] : Self.displays()
         let visibleWindows = windows.filter { window in
             ListedWindow.isVisible(
-                processID: window.processID, frame: window.frame, isMain: window.isMain, among: listedWindows)
+                processID: window.processID,
+                frame: window.frame,
+                isMain: window.isMain,
+                among: listedWindows,
+                displays: displays)
         }
         let visibleIDs = Set(visibleWindows.map(\.element))
         pages = pages.filter { visibleIDs.contains($0.key) }
@@ -54,9 +59,11 @@ final class MeetWindows {
     private func callWindows() throws -> [Window] {
         var callWindows: [Window] = []
         for process in NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeID) {
+            try checkNotStopped()
             let app = AXUIElementCreateApplication(process.processIdentifier)
             let windows = try app.values(of: [kAXWindowsAttribute])[kAXWindowsAttribute] as? [AXUIElement] ?? []
             for window in windows {
+                try checkNotStopped()
                 let names = [kAXDocumentAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXMainAttribute]
                 guard let values = try window.valuesIfPresent(of: names) else { continue }
                 guard try isInCall(app, document: values[kAXDocumentAttribute] as? String) else { continue }
@@ -85,6 +92,7 @@ final class MeetWindows {
     private func openPageTree(of app: AXUIElement) throws {
         guard wasPageTreeOpen[app] == nil else { return }
         let wasOpen = try app.values(of: [Self.pageTreeAttribute])[Self.pageTreeAttribute] as? Bool ?? false
+        try checkNotStopped()
         wasPageTreeOpen[app] = wasOpen
         if !wasOpen {
             // Chrome answers with an error here and opens the page tree anyway.
@@ -98,21 +106,35 @@ final class MeetWindows {
         }
         pages[window] = nil
         let webAreas = try webAreas(in: window)
-        guard !webAreas.isEmpty else { return nil }
-        var tileRoots: [AXUIElement] = []
-        let elements = try webAreas.compactMap { try pageElement($0, tileRoots: &tileRoots) }
-        pages[window] = Page(tileRoots: tileRoots, nextWalk: .now + Self.walkInterval)
+        var tilePlaces = TilePlaces<AXUIElement>()
+        let elements = try webAreas.compactMap { try pageElement($0, tilePlaces: &tilePlaces) }
+        guard !tilePlaces.isEmpty else { return nil }
+        pages[window] = Page(tilePlaces: tilePlaces, nextWalk: .now + Self.walkInterval)
         return elements
     }
 
     private func knownTiles(of page: Page) throws -> [PageElement]? {
-        var tileRoots: [AXUIElement] = []
-        let tiles = try page.tileRoots.compactMap { try pageElement($0, tileRoots: &tileRoots) }
-        return tileRoots == page.tileRoots ? tiles : nil
+        guard try page.tilePlaces.areCurrent(children: children) else { return nil }
+        var tiles: [PageElement] = []
+        var nestedPlaces = TilePlaces<AXUIElement>()
+        for root in page.tilePlaces.roots {
+            guard let tile = try pageElement(root, tilePlaces: &nestedPlaces), tile.isTileRoot else { return nil }
+            tiles.append(tile)
+        }
+        return tiles
+    }
+
+    private func children(of element: AXUIElement) throws -> [AXUIElement]? {
+        try checkNotStopped()
+        return try element.valuesIfPresent(of: [kAXChildrenAttribute])?[kAXChildrenAttribute] as? [AXUIElement]
+    }
+
+    private func checkNotStopped() throws {
+        if isStopped() { throw CancellationError() }
     }
 
     private func webAreas(in element: AXUIElement) throws -> [AXUIElement] {
-        if isStopped() { throw CancellationError() }
+        try checkNotStopped()
         let names = [kAXRoleAttribute, kAXURLAttribute, kAXChildrenAttribute]
         guard let values = try element.valuesIfPresent(of: names) else { return [] }
         if values[kAXRoleAttribute] as? String == Self.webAreaRole {
@@ -122,8 +144,10 @@ final class MeetWindows {
         return try children.flatMap(webAreas)
     }
 
-    private func pageElement(_ element: AXUIElement, tileRoots: inout [AXUIElement]) throws -> PageElement? {
-        if isStopped() { throw CancellationError() }
+    private func pageElement(
+        _ element: AXUIElement, tilePlaces: inout TilePlaces<AXUIElement>
+    ) throws -> PageElement? {
+        try checkNotStopped()
         let names = [
             kAXRoleAttribute, kAXURLAttribute, kAXValueAttribute, Self.classesAttribute, kAXChildrenAttribute,
         ]
@@ -134,22 +158,35 @@ final class MeetWindows {
         let classes = Set(values[Self.classesAttribute] as? [String] ?? [])
         var children: [PageElement] = []
         if !classes.contains(MeetPage.buttonsClass) {
-            for child in values[kAXChildrenAttribute] as? [AXUIElement] ?? [] {
-                guard let childElement = try pageElement(child, tileRoots: &tileRoots) else { continue }
-                children.append(childElement)
+            let childElements = values[kAXChildrenAttribute] as? [AXUIElement] ?? []
+            var tileRoots: [AXUIElement] = []
+            for childElement in childElements {
+                guard let child = try pageElement(childElement, tilePlaces: &tilePlaces) else { continue }
+                children.append(child)
+                if child.isTileRoot {
+                    tileRoots.append(childElement)
+                }
+            }
+            if !tileRoots.isEmpty {
+                tilePlaces.add(roots: tileRoots, parent: element, children: childElements)
             }
         }
-        let pageElement = PageElement(
+        return PageElement(
             role: role, value: values[kAXValueAttribute] as? String, classes: classes, children: children)
-        if pageElement.isTileRoot {
-            tileRoots.append(element)
-        }
-        return pageElement
     }
 
     private static func isCallPage(_ values: [String: CFTypeRef]) -> Bool {
         let url = values[kAXURLAttribute] as? URL
         return MeetPage.isMeet(url) || MeetPage.isBlank(url)
+    }
+
+    // The window list counts from the top left like these frames, and NSScreen counts from the bottom left.
+    private static func displays() -> [CGRect] {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success else { return [] }
+        var displayIDs = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &displayIDs, &count) == .success else { return [] }
+        return displayIDs.prefix(Int(count)).map(CGDisplayBounds)
     }
 
     private static func listedWindows() -> [ListedWindow] {
