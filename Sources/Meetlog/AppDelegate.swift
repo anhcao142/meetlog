@@ -35,6 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task {
             await AVCaptureDevice.requestAccess(for: .audio)
             refresh()
+            await MeetingCalendar.requestAccess()
         }
     }
 

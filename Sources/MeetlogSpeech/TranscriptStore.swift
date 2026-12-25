@@ -5,14 +5,15 @@ public enum TranscriptStore {
     public static func save(
         _ segments: [Segment],
         info: RecordingInfo,
+        title: String?,
         in folder: URL,
         timeZone: TimeZone
     ) throws -> URL {
-        var document = Transcript.document(segments, info: info, timeZone: timeZone)
+        var document = Transcript.document(segments, info: info, title: title, timeZone: timeZone)
         if segments.isEmpty {
             document += "\nNo speech was found.\n"
         }
-        let fileName = Transcript.fileName(info, timeZone: timeZone)
+        let fileName = Transcript.fileName(info, title: title, timeZone: timeZone)
 
         try PrivateFile.createFolder(at: folder)
         let draft = folder.appending(path: ".\(UUID().uuidString)", directoryHint: .notDirectory)

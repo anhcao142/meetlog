@@ -73,7 +73,10 @@ final class TranscriptWriter {
             let segments = try await job.result()
             let isEmptyAndShort = segments.isEmpty && recording.duration < Recording.shortDuration
             if !isEmptyAndShort {
-                _ = try TranscriptStore.save(segments, info: recording.info, in: transcriptsURL, timeZone: .current)
+                let info = recording.info
+                let title = await MeetingCalendar.title(for: info, end: info.start + recording.duration)
+                _ = try TranscriptStore.save(
+                    segments, info: info, title: title, in: transcriptsURL, timeZone: .current)
             }
         } catch {
             logger.error("Transcript was not written: \(error, privacy: .public)")

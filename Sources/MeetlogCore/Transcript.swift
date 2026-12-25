@@ -4,6 +4,7 @@ public enum Transcript {
     private static let echoWordMinimum = 3
     private static let echoPercent = 70
     private static let echoMargin: TimeInterval = 2
+    private static let titleByteLimit = 200
 
     public static func withoutEcho(_ segments: [Segment]) -> [Segment] {
         let others = segments.filter { $0.speaker == .others }.sorted { $0.start < $1.start }
@@ -46,17 +47,49 @@ public enum Transcript {
         return lines.joined(separator: "\n")
     }
 
-    public static func document(_ segments: [Segment], info: RecordingInfo, timeZone: TimeZone) -> String {
+    public static func document(
+        _ segments: [Segment],
+        info: RecordingInfo,
+        title: String?,
+        timeZone: TimeZone
+    ) -> String {
         let date = formatter("yyyy-MM-dd HH:mm", timeZone: timeZone).string(from: info.start)
-        let header = "\(info.appName), \(date)\n"
+        let name = title.map { "\(onOneLine($0)) (\(info.appName))" } ?? info.appName
+        let header = "\(name), \(date)\n"
         let body = lines(withoutEcho(segments), start: info.start, timeZone: timeZone)
         if body.isEmpty { return header }
         return "\(header)\n\(body)\n"
     }
 
-    public static func fileName(_ info: RecordingInfo, timeZone: TimeZone) -> String {
-        let date = formatter("yyyy-MM-dd HH.mm.ss", timeZone: timeZone).string(from: info.start)
-        return "\(date) \(info.appName).txt"
+    public static func fileName(_ info: RecordingInfo, title: String?, timeZone: TimeZone) -> String {
+        let date = formatter("yyyy-MM-dd HH.mm", timeZone: timeZone).string(from: info.start)
+        let safeTitle = title.map(fileNameTitle) ?? ""
+        let name = safeTitle.isEmpty ? info.appName : safeTitle
+        return "\(date) \(name).txt"
+    }
+
+    private static func onOneLine(_ title: String) -> String {
+        title.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
+    private static func fileNameTitle(_ title: String) -> String {
+        var scalars = String.UnicodeScalarView()
+        for scalar in onOneLine(title).unicodeScalars {
+            if scalar == "/" || scalar == ":" {
+                scalars.append("-")
+            } else if scalar.properties.generalCategory == .control {
+                scalars.append(" ")
+            } else {
+                scalars.append(scalar)
+            }
+        }
+
+        var name = ""
+        for character in String(scalars).drop(while: { $0 == "." || $0.isWhitespace }) {
+            if name.utf8.count + character.utf8.count > titleByteLimit { break }
+            name.append(character)
+        }
+        return name.trimmingCharacters(in: .whitespaces)
     }
 
     private static func isEcho(_ spoken: [String], of heard: [String]) -> Bool {

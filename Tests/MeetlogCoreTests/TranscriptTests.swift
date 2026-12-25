@@ -123,7 +123,7 @@ import Testing
             me(5, 6, "Morning"),
         ]
         let info = RecordingInfo(appName: "Microsoft Teams", start: start)
-        let text = Transcript.document(segments, info: info, timeZone: timeZone)
+        let text = Transcript.document(segments, info: info, title: nil, timeZone: timeZone)
         #expect(
             text == """
                 Microsoft Teams, 2026-12-25 10:02
@@ -136,12 +136,39 @@ import Testing
 
     @Test func documentWithoutSpeechIsHeaderOnly() {
         let info = RecordingInfo(appName: "Zoom", start: start)
-        #expect(Transcript.document([], info: info, timeZone: timeZone) == "Zoom, 2026-12-25 10:02\n")
+        #expect(Transcript.document([], info: info, title: nil, timeZone: timeZone) == "Zoom, 2026-12-25 10:02\n")
+    }
+
+    @Test func documentHeaderHasTitleOnOneLine() {
+        let info = RecordingInfo(appName: "Google Chrome", start: start)
+        let text = Transcript.document([], info: info, title: "Q4: plan/review\r\npart 2", timeZone: timeZone)
+        #expect(text == "Q4: plan/review part 2 (Google Chrome), 2026-12-25 10:02\n")
     }
 
     @Test func fileNameUsesTimeZone() {
         let info = RecordingInfo(appName: "Microsoft Teams", start: start)
-        #expect(Transcript.fileName(info, timeZone: timeZone) == "2026-12-25 10.02.15 Microsoft Teams.txt")
-        #expect(Transcript.fileName(info, timeZone: .gmt) == "2026-12-25 03.02.15 Microsoft Teams.txt")
+        #expect(
+            Transcript.fileName(info, title: nil, timeZone: timeZone) == "2026-12-25 10.02 Microsoft Teams.txt")
+        #expect(Transcript.fileName(info, title: nil, timeZone: .gmt) == "2026-12-25 03.02 Microsoft Teams.txt")
+    }
+
+    @Test(arguments: [
+        ("Review performance", "Review performance"),
+        ("Họp đánh giá hiệu suất", "Họp đánh giá hiệu suất"),
+        ("Q4: plan/review", "Q4- plan-review"),
+        ("Plan\r\nreview\tnotes\u{0}", "Plan review notes"),
+        ("..env review ", "env review"),
+        ("...", "Zoom"),
+    ])
+    func fileNameHasSafeTitle(title: String, name: String) {
+        let info = RecordingInfo(appName: "Zoom", start: start)
+        #expect(Transcript.fileName(info, title: title, timeZone: timeZone) == "2026-12-25 10.02 \(name).txt")
+    }
+
+    @Test func fileNameCutsLongTitleBetweenCharacters() {
+        let info = RecordingInfo(appName: "Zoom", start: start)
+        let title = String(repeating: "ế", count: 100)
+        let name = String(repeating: "ế", count: 66)
+        #expect(Transcript.fileName(info, title: title, timeZone: timeZone) == "2026-12-25 10.02 \(name).txt")
     }
 }

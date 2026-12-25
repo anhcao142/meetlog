@@ -29,6 +29,8 @@ apps keep the microphone open while you are muted.
 
 - Transcripts are saved in the `Meetlog` folder in your home folder. **Open Transcripts Folder** in the
   menu opens it.
+- A transcript is named after the meeting in your Mac calendar. Without a matching event, it has the name
+  of the app.
 - English is the only language.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
@@ -43,13 +45,15 @@ Meetlog only listens. It does not mute your call or change your sound settings.
 
 ## Permissions
 
-macOS asks for two permissions:
+macOS asks for three permissions:
 
 1. **Microphone**, when Meetlog opens for the first time.
-2. **System audio recording**, when the first meeting starts. Meetlog uses it only for the sound of the
+2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts and never changes
+   your calendar. If you refuse, transcripts have the name of the app.
+3. **System audio recording**, when the first meeting starts. Meetlog uses it only for the sound of the
    meeting app.
 
-You can change both in System Settings > Privacy & Security.
+You can change them in System Settings > Privacy & Security.
 
 ## Build and install
 

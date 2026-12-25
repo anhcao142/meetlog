@@ -1,0 +1,36 @@
+import EventKit
+import Foundation
+import MeetlogCore
+
+enum MeetingCalendar {
+    static func requestAccess() async {
+        do {
+            _ = try await EKEventStore().requestFullAccessToEvents()
+        } catch {
+            logger.error("Calendar access was not requested: \(error, privacy: .public)")
+        }
+    }
+
+    @concurrent static func title(for info: RecordingInfo, end: Date) async -> String? {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
+        let store = EKEventStore()
+        let predicate = store.predicateForEvents(
+            withStart: info.start - CalendarEvent.margin, end: end + CalendarEvent.margin, calendars: nil)
+        let events = store.events(matching: predicate).compactMap(calendarEvent)
+        return CalendarEvent.title(for: info, end: end, among: events)
+    }
+
+    private static func calendarEvent(_ event: EKEvent) -> CalendarEvent? {
+        let attendees = event.attendees ?? []
+        let isDeclined = attendees.contains { $0.isCurrentUser && $0.participantStatus == .declined }
+        if event.isAllDay || event.status == .canceled || isDeclined { return nil }
+        guard let title = event.title, let start = event.startDate, let end = event.endDate else { return nil }
+        let linkText = [event.url?.absoluteString, event.location, event.notes].compactMap(\.self)
+        return CalendarEvent(
+            title: title,
+            start: start,
+            end: end,
+            linkText: linkText.joined(separator: "\n"),
+            hasOtherPeople: attendees.contains { !$0.isCurrentUser })
+    }
+}

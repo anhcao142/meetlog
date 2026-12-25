@@ -7,7 +7,7 @@ struct TranscriptStoreTests {
     private let segments = [Segment(speaker: .me, start: 0, end: 1.5, text: "Hello.")]
 
     private func save(in folder: URL) throws -> URL {
-        try TranscriptStore.save(segments, info: sampleInfo, in: folder, timeZone: .gmt)
+        try TranscriptStore.save(segments, info: sampleInfo, title: nil, in: folder, timeZone: .gmt)
     }
 
     @Test func saveCreatesAPrivateFolderAndFile() async throws {
@@ -18,8 +18,8 @@ struct TranscriptStoreTests {
 
             #expect(try permissions(of: folder) == 0o700)
             #expect(try permissions(of: file) == 0o600)
-            #expect(file.lastPathComponent == Transcript.fileName(sampleInfo, timeZone: .gmt))
-            let document = Transcript.document(segments, info: sampleInfo, timeZone: .gmt)
+            #expect(file.lastPathComponent == Transcript.fileName(sampleInfo, title: nil, timeZone: .gmt))
+            let document = Transcript.document(segments, info: sampleInfo, title: nil, timeZone: .gmt)
             #expect(try String(contentsOf: file, encoding: .utf8) == document)
         }
     }
@@ -38,6 +38,19 @@ struct TranscriptStoreTests {
             #expect(try String(contentsOf: first, encoding: .utf8) == "edited by the user")
             let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
             #expect(names.count == 3)
+        }
+    }
+
+    @Test func saveNumbersTheSameTitle() async throws {
+        try await withTemporaryFolder { folder in
+            let title = String(repeating: "Họp đánh giá hiệu suất ", count: 20)
+            let files = try (0..<2).map { _ in
+                try TranscriptStore.save(segments, info: sampleInfo, title: title, in: folder, timeZone: .gmt)
+            }
+
+            let first = Transcript.fileName(sampleInfo, title: title, timeZone: .gmt)
+            #expect(files[0].lastPathComponent == first)
+            #expect(files[1].lastPathComponent == "\(first.dropLast(4)) 2.txt")
         }
     }
 
@@ -63,7 +76,7 @@ struct TranscriptStoreTests {
 
     @Test func saveSaysThatNoSpeechWasFound() async throws {
         try await withTemporaryFolder { folder in
-            let file = try TranscriptStore.save([], info: sampleInfo, in: folder, timeZone: .gmt)
+            let file = try TranscriptStore.save([], info: sampleInfo, title: nil, in: folder, timeZone: .gmt)
 
             let text = try String(contentsOf: file, encoding: .utf8)
             #expect(text == "Zoom, 2027-01-15 08:00\n\nNo speech was found.\n")
