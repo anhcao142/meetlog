@@ -49,6 +49,12 @@ import Testing
         #expect(Transcript.withoutEcho([voice, me(0, 2, "that sounds good")]) == [voice])
     }
 
+    @Test func noteIsNotAnEchoAndNotSpeechOfTheOthers() {
+        let note = Segment(speaker: .note, start: 0, end: 2, text: "that sounds good")
+        let segments = [note, me(0, 2, "that sounds good")]
+        #expect(Transcript.withoutEcho(segments) == segments)
+    }
+
     @Test func keepsOverlappingReplyWithOtherWords() {
         let segments = [
             others(0, 5, "can you send the report today"),

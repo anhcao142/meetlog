@@ -12,11 +12,12 @@ public final class StreamCapture: @unchecked Sendable {
         case app(MeetingApp)
     }
 
-    private struct Status {
+    struct Status {
         var deviceError: (any Error)?
         var recordingError: (any Error)?
         var heardSound = false
         var gotBuffer = false
+        var isMuted = false
     }
 
     private static let checkInterval = 5.0
@@ -27,7 +28,7 @@ public final class StreamCapture: @unchecked Sendable {
     private let source: Source
     private let file: URL
     private let startHostTime: UInt64
-    private let status = Mutex(Status())
+    let status = Mutex(Status())
 
     private let control = DispatchQueue(label: "io.github.anhcao142.meetlog.capture.control", qos: .userInitiated)
     private var watchdog: (any DispatchSourceTimer)?
@@ -41,7 +42,7 @@ public final class StreamCapture: @unchecked Sendable {
 
     /// Separate from control because stopping a CoreAudio device waits for the callback running on this queue.
     private let io = DispatchQueue(label: "io.github.anhcao142.meetlog.capture.io", qos: .userInteractive)
-    private var recorder: SampleRecorder?
+    private(set) var recorder: SampleRecorder?
 
     public init(source: Source, file: URL, startHostTime: UInt64) {
         self.source = source
@@ -55,6 +56,10 @@ public final class StreamCapture: @unchecked Sendable {
 
     public var heardSound: Bool {
         status.withLock { $0.heardSound }
+    }
+
+    public func setMuted(_ isMuted: Bool) {
+        status.withLock { $0.isMuted = isMuted }
     }
 
     public func start() throws {
@@ -332,13 +337,15 @@ public final class StreamCapture: @unchecked Sendable {
         }
     }
 
-    private func record(_ buffers: UnsafeMutableAudioBufferListPointer, hostTime: UInt64) {
+    func record(_ buffers: UnsafeMutableAudioBufferListPointer, hostTime: UInt64) {
         guard let recorder else { return }
-        autoreleasepool { recorder.record(buffers, hostTime: hostTime) }
-        status.withLock {
+        let isMuted = status.withLock {
             $0.gotBuffer = true
             $0.deviceError = nil
+            return $0.isMuted
         }
+        guard !isMuted else { return }
+        autoreleasepool { recorder.record(buffers, hostTime: hostTime) }
         publish(recorder)
     }
 

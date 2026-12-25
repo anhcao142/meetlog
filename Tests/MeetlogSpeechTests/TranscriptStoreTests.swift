@@ -102,6 +102,16 @@ struct TranscriptStoreTests {
         }
     }
 
+    @Test func saveKeepsATranscriptWithOnlyANote() async throws {
+        try await withTemporaryFolder { folder in
+            let note = Segment(speaker: .note, start: 0, end: 5, text: "Not recorded.")
+            let file = try TranscriptStore.save([note], info: sampleInfo, title: nil, in: folder, timeZone: .gmt)
+
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(text == "Zoom, 2027-01-15 08:00\n\n[08:00:00] Note: Not recorded.\n")
+        }
+    }
+
     @Test func saveSaysThatNoSpeechWasFound() async throws {
         try await withTemporaryFolder { folder in
             let file = try TranscriptStore.save([], info: sampleInfo, title: nil, in: folder, timeZone: .gmt)

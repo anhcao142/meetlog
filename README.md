@@ -25,8 +25,15 @@ name of the meeting.
 
 To end a recording early, choose **Stop Recording** in the menu. The same call is not recorded again.
 
-If you mute yourself inside the meeting app, what you say may still be recorded as "Me", because some
-apps keep the microphone open while you are muted.
+If you mute yourself in a Google Meet call in Chrome, what you say is not recorded, except for up to about
+half a second after you press the button. This works with Google Meet in English and needs the optional
+permission under Permissions. In other apps, what you say while muted may still be recorded as "Me", because
+some apps keep the microphone open.
+
+If another Chrome tab plays sound while you are muted in Google Meet, such as a video, the transcript has a
+note in place of that sound. What people in the meeting say at that moment is left out too, unless the Meet
+window is visible and shows that somebody speaks. A video in another browser, such as Safari, is never
+recorded.
 
 ## The transcript
 
@@ -105,8 +112,10 @@ you when it starts to record and when something is wrong. macOS hides the banner
 Settings > Notifications also has a setting to hide them while you mirror or share the display.
 
 One more permission is optional, and Meetlog never asks for it. It is only for Google Meet calls in Chrome:
-for the names, and to find the calendar event by the link of the call. In System Settings > Privacy & Security > System & App Protection Override, add Meetlog
-with the + button. Choosing only Google Chrome is enough. Meetlog reads only Meet pages.
+for the names, to find the calendar event by the link of the call, to stop recording you while you are
+muted, and to leave out the sound of other tabs. In System Settings > Privacy & Security > System & App
+Protection Override, add Meetlog with the + button. Choosing only Google Chrome is enough. Meetlog reads
+only Meet pages and the names of the tabs.
 
 ## Build and install
 

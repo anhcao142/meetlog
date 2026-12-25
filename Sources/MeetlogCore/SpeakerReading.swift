@@ -6,11 +6,21 @@ public struct SpeakerReading: Codable, Sendable, Equatable {
     public let time: TimeInterval
     public let people: CallPeople?
     public let meetCode: String?
+    public let isMuted: Bool?
+    public let soundTabTitle: String?
 
-    public init(time: TimeInterval, people: CallPeople?, meetCode: String?) {
+    public init(
+        time: TimeInterval,
+        people: CallPeople?,
+        meetCode: String?,
+        isMuted: Bool? = nil,
+        soundTabTitle: String? = nil
+    ) {
         self.time = time
         self.people = people
         self.meetCode = meetCode
+        self.isMuted = isMuted
+        self.soundTabTitle = soundTabTitle
     }
 
     public static func meetCode(in readings: [SpeakerReading]) -> String? {
@@ -28,6 +38,35 @@ public struct SpeakerReading: Codable, Sendable, Equatable {
     }
 }
 
+struct ReadingSpan {
+    // Meet marks a speaker 0.5 to 0.9 s after the speech starts.
+    private static let readingDelay: TimeInterval = 0.6
+
+    let reading: SpeakerReading
+    let start: TimeInterval
+    let end: TimeInterval
+
+    static func spans(of readings: [SpeakerReading]) -> [ReadingSpan] {
+        readings.enumerated().map { index, reading in
+            let start = reading.time - readingDelay
+            return ReadingSpan(
+                reading: reading, start: start, end: start + SpeakerReading.holdTime(at: index, in: readings))
+        }
+    }
+
+    static func durations(
+        of spans: [ReadingSpan], in segment: Segment, by key: (SpeakerReading) -> String?
+    ) -> [String: TimeInterval] {
+        var durations: [String: TimeInterval] = [:]
+        for span in spans {
+            let overlap = min(span.end, segment.end) - max(span.start, segment.start)
+            guard overlap > 0, let key = key(span.reading) else { continue }
+            durations[key, default: 0] += overlap
+        }
+        return durations
+    }
+}
+
 public struct ActiveSpeaker: Codable, Sendable, Equatable {
     public enum Evidence: String, Codable, Sendable {
         case meter
@@ -42,18 +81,22 @@ public struct CallPeople: Codable, Sendable, Equatable {
     public let ownNames: Set<String>
     public let otherNames: Set<String>
     public let activeSpeaker: ActiveSpeaker?
+    /// Also true when several people speak at once, while activeSpeaker is nil then.
+    public let hasMeterSound: Bool?
 
     public init(tiles: [MeetTile], ownNames knownOwnNames: Set<String>) {
         let ownNames = knownOwnNames.union(tiles.filter(\.isOwn).compactMap(\.name))
         self.ownNames = ownNames
         otherNames = Set(tiles.compactMap(\.name)).subtracting(ownNames)
-        activeSpeaker = Self.activeSpeaker(in: tiles) { tile in
-            tile.isOwn || tile.name.map(ownNames.contains) == true
-        }
+        let isOwn = { (tile: MeetTile) in tile.isOwn || tile.name.map(ownNames.contains) == true }
+        let tilesWithSound = tiles.filter { $0.meter == .sound && !isOwn($0) }
+        hasMeterSound = !tilesWithSound.isEmpty
+        activeSpeaker = Self.activeSpeaker(in: tiles, tilesWithSound: tilesWithSound, isOwn: isOwn)
     }
 
-    private static func activeSpeaker(in tiles: [MeetTile], isOwn: (MeetTile) -> Bool) -> ActiveSpeaker? {
-        let tilesWithSound = tiles.filter { $0.meter == .sound && !isOwn($0) }
+    private static func activeSpeaker(
+        in tiles: [MeetTile], tilesWithSound: [MeetTile], isOwn: (MeetTile) -> Bool
+    ) -> ActiveSpeaker? {
         if !tilesWithSound.isEmpty {
             return onlyName(of: tilesWithSound).map { ActiveSpeaker(name: $0, evidence: .meter) }
         }

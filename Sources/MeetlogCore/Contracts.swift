@@ -3,6 +3,7 @@ import Foundation
 public enum Speaker: String, Sendable, CaseIterable {
     case me = "Me"
     case others = "Others"
+    case note = "Note"
 }
 
 public struct Segment: Sendable, Equatable {

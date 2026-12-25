@@ -38,7 +38,7 @@ public enum Transcript {
     }
 
     public static func lines(_ segments: [Segment], start: Date, timeZone: TimeZone) -> String {
-        let clock = formatter("HH:mm:ss", timeZone: timeZone)
+        let clock = clock(timeZone: timeZone)
         var lines: [String] = []
         for segment in segments.sorted(by: { $0.start < $1.start }) {
             let time = clock.string(from: start + segment.start)
@@ -46,6 +46,10 @@ public enum Transcript {
             lines.append("[\(time)] \(name): \(segment.text)")
         }
         return lines.joined(separator: "\n")
+    }
+
+    static func clock(timeZone: TimeZone) -> DateFormatter {
+        formatter("HH:mm:ss", timeZone: timeZone)
     }
 
     public static func document(
@@ -69,7 +73,7 @@ public enum Transcript {
         return "\(date) \(name).txt"
     }
 
-    private static func onOneLine(_ title: String) -> String {
+    static func onOneLine(_ title: String) -> String {
         title.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 

@@ -72,6 +72,22 @@ struct TranscriptDocumentTests {
                 == "Hello.\nNora Lind: Good morning.\nShall we start?\nNora Lind: Yes: now.\n")
     }
 
+    @Test func noteIsNotASpeaker() {
+        let contents = """
+            [08:00:00] Note: Not recorded until 08:00:20 because of sound from "Talk: part 2 - YouTube".
+            [08:00:21] Nora Lind: Good morning.
+            """
+        let document = TranscriptDocument(
+            contents: contents, fileName: "Notes", modification: modification, timeZone: .gmt)
+
+        #expect(document.speakerNames == ["Nora Lind"])
+        #expect(
+            document.spokenText == """
+                Not recorded until 08:00:20 because of sound from "Talk: part 2 - YouTube".
+                Nora Lind: Good morning.
+                """)
+    }
+
     @Test func rangeOfSpokenTextPointsAtTheSameWordsInTheFile() {
         let contents = "Họp 🎉 (Zoom), 2027-01-15 08:00\n\n[08:00:00] Me: Chào 🎉 bạn\nplain\n[08:00:02] Åsa: ça va"
         let document = TranscriptDocument(

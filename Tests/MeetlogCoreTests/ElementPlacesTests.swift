@@ -1,23 +1,23 @@
 import MeetlogCore
 import Testing
 
-@Suite struct TilePlacesTests {
+@Suite struct ElementPlacesTests {
     private let children = ["stage": ["anna", "sidebar"], "sidebar": ["own", "frame"]]
 
-    private func places() -> TilePlaces<String> {
-        var places = TilePlaces<String>()
-        places.add(roots: ["own"], parent: "sidebar", children: ["own", "frame"])
-        places.add(roots: ["anna"], parent: "stage", children: ["anna", "sidebar"])
+    private func places() -> ElementPlaces<String> {
+        var places = ElementPlaces<String>()
+        places.add(["own"], parent: "sidebar", children: ["own", "frame"])
+        places.add(["anna"], parent: "stage", children: ["anna", "sidebar"])
         return places
     }
 
-    @Test func pageWithoutTilesIsEmpty() {
-        #expect(TilePlaces<String>().isEmpty)
+    @Test func isEmptyWithoutElements() {
+        #expect(ElementPlaces<String>().isEmpty)
         #expect(!places().isEmpty)
     }
 
-    @Test func keepsTheRootsOfEveryParent() {
-        #expect(places().roots == ["own", "anna"])
+    @Test func keepsTheElementsOfEveryParent() {
+        #expect(places().elements == ["own", "anna"])
     }
 
     @Test func sameChildrenAreCurrent() {

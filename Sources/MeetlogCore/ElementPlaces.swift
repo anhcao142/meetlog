@@ -1,6 +1,6 @@
-public struct TilePlaces<Element: Equatable> {
+public struct ElementPlaces<Element: Equatable> {
     private struct Place {
-        let roots: [Element]
+        let elements: [Element]
         let parent: Element
         let children: [Element]
     }
@@ -11,10 +11,10 @@ public struct TilePlaces<Element: Equatable> {
 
     public var isEmpty: Bool { places.isEmpty }
 
-    public var roots: [Element] { places.flatMap(\.roots) }
+    public var elements: [Element] { places.flatMap(\.elements) }
 
-    public mutating func add(roots: [Element], parent: Element, children: [Element]) {
-        places.append(Place(roots: roots, parent: parent, children: children))
+    public mutating func add(_ elements: [Element], parent: Element, children: [Element]) {
+        places.append(Place(elements: elements, parent: parent, children: children))
     }
 
     public func areCurrent(children: (Element) throws -> [Element]?) rethrows -> Bool {

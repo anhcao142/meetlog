@@ -13,7 +13,7 @@ private func temporaryFile() -> URL {
     FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pcm")
 }
 
-private func samples(in file: URL) throws -> [Int16] {
+func samples(in file: URL) throws -> [Int16] {
     let data = try Data(contentsOf: file)
     return data.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
 }

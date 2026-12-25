@@ -99,7 +99,9 @@ final class MeetingRecorder: NSObject {
             microphone: StreamCapture(source: .microphone(of: app), file: folder.meFile, startHostTime: startHostTime),
             others: StreamCapture(source: .app(app), file: folder.othersFile, startHostTime: startHostTime))
         let isChrome = app == MeetingApp.matching(bundleID: MeetWindows.chromeID)
-        let speakerReader = isChrome ? SpeakerReader(recordingStart: info.start, folder: folder) : nil
+        let speakerReader =
+            isChrome
+            ? SpeakerReader(recordingStart: info.start, folder: folder, setMuted: captures.microphone.setMuted) : nil
         recording = Recording(info: info, folder: folder, captures: captures, speakerReader: speakerReader)
         onStart()
         captures.start()

@@ -18,13 +18,16 @@ final class SpeakerReader: @unchecked Sendable {
 
     private let recordingStart: Date
     private let file: Mutex<SpeakerFile?>
+    private let setMuted: @Sendable (Bool) -> Void
     private lazy var windows = MeetWindows { [unowned self] in isStopped }
     private var ownNames: Set<String> = [NSFullUserName()]
+    private var isMuted: Bool?
     private var timer: (any DispatchSourceTimer)?
 
-    init(recordingStart: Date, folder: RecordingFolder) {
+    init(recordingStart: Date, folder: RecordingFolder, setMuted: @escaping @Sendable (Bool) -> Void) {
         self.recordingStart = recordingStart
         file = Mutex(SpeakerFile(folder: folder))
+        self.setMuted = setMuted
     }
 
     func start() {
@@ -73,16 +76,24 @@ final class SpeakerReader: @unchecked Sendable {
         let wasSearching = !windows.hasFoundMeet
         let people = readPeople()
         guard windows.hasFoundMeet else { return }
+        isMuted = MeetPage.isMuted(in: windows.mutedWindows, before: isMuted)
+        setMuted(isMuted ?? false)
         if wasSearching {
             timer?.schedule(
                 deadline: .now() + Self.readInterval, repeating: Self.readInterval, leeway: Self.timerLeeway)
         }
         do {
-            let reading = SpeakerReading(time: time, people: people, meetCode: windows.meetCode)
+            let reading = SpeakerReading(
+                time: time,
+                people: people,
+                meetCode: windows.meetCode,
+                isMuted: isMuted,
+                soundTabTitle: isMuted == true ? try? windows.soundTabTitle() : nil)
             try file.withLock { try $0?.add(reading) }
         } catch {
             logger.error("Speaker names were not stored: \(error, privacy: .public)")
             end()
+            setMuted(false)
         }
     }
 

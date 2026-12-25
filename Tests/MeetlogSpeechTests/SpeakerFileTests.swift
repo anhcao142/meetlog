@@ -74,6 +74,25 @@ struct SpeakerFileTests {
         }
     }
 
+    @Test func writesAChangedMuteOrTabAtOnce() async throws {
+        try await withFolder { folder in
+            var file = SpeakerFile(folder: folder)
+            let changes = [
+                SpeakerReading(time: 0, people: nil, meetCode: nil, isMuted: false),
+                SpeakerReading(time: 0.5, people: nil, meetCode: nil, isMuted: true),
+                SpeakerReading(time: 1, people: nil, meetCode: nil, isMuted: true, soundTabTitle: "Some video"),
+            ]
+
+            for reading in changes {
+                try file.add(reading)
+            }
+            try file.add(
+                SpeakerReading(time: 1.5, people: nil, meetCode: nil, isMuted: true, soundTabTitle: "Some video"))
+
+            #expect(try SpeakerFile.readings(in: folder) == changes)
+        }
+    }
+
     @Test func linesWithoutCodeAreRead() async throws {
         try await withFolder { folder in
             let lines = """
@@ -88,6 +107,8 @@ struct SpeakerFileTests {
             #expect(readings.map(\.time) == [1, 2])
             #expect(readings.map(\.people?.otherNames) == [["Anna"], nil])
             #expect(readings.map(\.meetCode) == [nil, nil])
+            #expect(readings.map(\.isMuted) == [nil, nil])
+            #expect(readings.map(\.soundTabTitle) == [nil, nil])
         }
     }
 

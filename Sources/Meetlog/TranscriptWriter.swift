@@ -78,7 +78,7 @@ final class TranscriptWriter {
                 let readings = await Self.readings(in: recording.folder)
                 let event = await MeetingCalendar.event(
                     for: info, end: info.start + recording.duration, meetCode: SpeakerReading.meetCode(in: readings))
-                let namedSegments = await Self.named(segments, readings: readings)
+                let editedSegments = await Self.edited(segments, info: info, readings: readings)
                 var folder = transcriptsURL
                 var title = event?.title
                 if let companies = await companies() {
@@ -86,7 +86,7 @@ final class TranscriptWriter {
                     title = event.flatMap { companies.title(for: info, event: $0) }
                 }
                 _ = try TranscriptStore.save(
-                    namedSegments, info: info, title: title, in: folder, timeZone: .current)
+                    editedSegments, info: info, title: title, in: folder, timeZone: .current)
             }
         } catch {
             // The full error can hold the file path, and with it the title of the calendar event.
@@ -133,7 +133,11 @@ final class TranscriptWriter {
     }
 
     @concurrent
-    private nonisolated static func named(_ segments: [Segment], readings: [SpeakerReading]) async -> [Segment] {
-        SpeakerNames.named(segments, readings: readings)
+    private nonisolated static func edited(
+        _ segments: [Segment], info: RecordingInfo, readings: [SpeakerReading]
+    ) async -> [Segment] {
+        let segmentsAndNotes = TabSound.replacedByNotes(
+            in: segments, readings: readings, start: info.start, timeZone: .current)
+        return SpeakerNames.named(segmentsAndNotes, readings: readings)
     }
 }

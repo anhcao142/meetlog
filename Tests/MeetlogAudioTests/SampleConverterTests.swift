@@ -3,7 +3,7 @@ import Testing
 
 @testable import MeetlogAudio
 
-private func withBufferList<Result>(
+func withBufferList<Result>(
     _ channels: [[Float]],
     channelsPerBuffer: Int,
     _ body: (UnsafeMutableAudioBufferListPointer) throws -> Result
