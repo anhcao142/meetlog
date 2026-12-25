@@ -4,15 +4,17 @@ public struct AppActivity: Sendable, Equatable {
     public let app: MeetingApp
     public let usesMic: Bool
     public let playsSound: Bool
+    public let isInCall: Bool
 
-    public init(app: MeetingApp, usesMic: Bool, playsSound: Bool) {
+    public init(app: MeetingApp, usesMic: Bool, playsSound: Bool, isInCall: Bool) {
         self.app = app
         self.usesMic = usesMic
         self.playsSound = playsSound
+        self.isInCall = isInCall
     }
 }
 
-/// Decides when to start and stop recording from meeting app microphone and sound activity.
+/// Decides when to start and stop recording from meeting app microphone, sound and call activity.
 /// Tracks one recorded call at a time, lets a muted call continue while sound plays, and keeps
 /// user-stopped calls from restarting until they end.
 public struct RecordingPolicy: Sendable {
@@ -23,10 +25,13 @@ public struct RecordingPolicy: Sendable {
 
     public static let quietLimit: TimeInterval = 10
     public static let listenOnlyLimit: TimeInterval = 1800
+    // macOS sends no public notification when an app starts or ends a call.
+    static let markerCheckInterval: TimeInterval = 5
 
     private var recordedCall: Call?
     private var heldCalls: [Call] = []
-    private var otherAppWaitingSince: Date?
+    private var waitingApp: WaitingApp?
+    private var markerCheck: Date?
 
     public init() {}
 
@@ -34,13 +39,16 @@ public struct RecordingPolicy: Sendable {
 
     /// The next time a pending timeout or handoff can change state, when the caller should call update again.
     public var nextCheck: Date? {
-        let checks = [recordingCheck] + heldCalls.map(\.endTime)
+        let checks = [recordingCheck, markerCheck] + heldCalls.map(\.endTime)
         return checks.compactMap { $0 }.min()
     }
 
     private var recordingCheck: Date? {
-        guard let recordedCall else { return otherAppWaitingSince }
-        return otherAppWaitingSince == nil ? recordedCall.endTime : recordedCall.takeoverTime
+        guard let recordedCall else { return waitingApp?.since }
+        guard let waitingApp else { return recordedCall.endTime }
+        // Two apps that only listen would otherwise take over from each other again and again.
+        let canTakeOver = waitingApp.usesMic || !recordedCall.hadMarker
+        return canTakeOver ? recordedCall.takeoverTime : recordedCall.endTime
     }
 
     public mutating func update(_ activities: [AppActivity], now: Date) -> Action? {
@@ -49,18 +57,25 @@ public struct RecordingPolicy: Sendable {
         heldCalls = heldCalls.compactMap { $0.continued(by: activities, now: now) }
 
         let trackedApps = heldCalls.map(\.app) + [recordingApp].compactMap { $0 }
-        let nextApp = activities.first { $0.usesMic && !trackedApps.contains($0.app) }?.app
-        otherAppWaitingSince = nextApp == nil ? nil : now
+        let otherActivities = activities.filter { !trackedApps.contains($0.app) }
+        let next = otherActivities.first(where: \.usesMic) ?? otherActivities.first(where: \.isListeningToCall)
+        waitingApp = next.map { WaitingApp(usesMic: $0.usesMic, since: now) }
+        defer { markerCheck = needsMarker(otherActivities) ? now + Self.markerCheckInterval : nil }
 
         if recordedCall != nil {
             guard let recordingCheck, now >= recordingCheck else { return nil }
             recordedCall = nil
         }
         if wasRecording { return .stop }
-        guard let nextApp else { return nil }
-        recordedCall = Call(app: nextApp)
-        otherAppWaitingSince = nil
-        return .start(nextApp)
+        guard let next else { return nil }
+        recordedCall = Call(app: next.app).continued(by: activities, now: now)
+        waitingApp = nil
+        return .start(next.app)
+    }
+
+    private func needsMarker(_ otherActivities: [AppActivity]) -> Bool {
+        let calls = heldCalls + [recordedCall].compactMap { $0 }
+        return calls.contains(where: \.needsMarker) || otherActivities.contains(where: \.needsMarker)
     }
 
     public mutating func stopByUser() {
@@ -73,19 +88,38 @@ public struct RecordingPolicy: Sendable {
     /// start recording again after wake.
     public mutating func stopForSleep() {
         recordedCall = nil
-        otherAppWaitingSince = nil
+        waitingApp = nil
+        markerCheck = nil
     }
+}
+
+extension AppActivity {
+    fileprivate var isListeningToCall: Bool { isInCall && playsSound }
+    fileprivate var needsMarker: Bool { app.hasCallMarker && playsSound && !usesMic }
+}
+
+private struct WaitingApp: Sendable {
+    let usesMic: Bool
+    let since: Date
 }
 
 private struct Call: Sendable {
     let app: MeetingApp
     var micReleasedAt: Date?
     var quietSince: Date?
+    var hadMarker = false
+    var callLeftAt: Date?
+
+    var needsMarker: Bool {
+        let isMarkerSettled = hadMarker && micReleasedAt == nil
+        return app.hasCallMarker && !isMarkerSettled
+    }
 
     var endTime: Date? {
-        if let quietSince {
-            return quietSince + RecordingPolicy.quietLimit
+        if let endingSince = [quietSince, callLeftAt].compactMap({ $0 }).min() {
+            return endingSince + RecordingPolicy.quietLimit
         }
+        guard !hadMarker else { return nil }
         return micReleasedAt.map { $0 + RecordingPolicy.listenOnlyLimit }
     }
 
@@ -98,10 +132,14 @@ private struct Call: Sendable {
         let activity = activities.first { $0.app == app }
         let usesMic = activity?.usesMic ?? false
         let playsSound = activity?.playsSound ?? false
+        let isInCall = activity?.isInCall ?? false
 
         var call = self
         call.micReleasedAt = usesMic ? nil : (micReleasedAt ?? now)
         call.quietSince = usesMic || playsSound ? nil : (quietSince ?? now)
+        call.hadMarker = hadMarker || isInCall
+        let hasLeftCall = call.hadMarker && !isInCall && !usesMic
+        call.callLeftAt = hasLeftCall ? (callLeftAt ?? now) : nil
         return call.isOver(at: now) ? nil : call
     }
 

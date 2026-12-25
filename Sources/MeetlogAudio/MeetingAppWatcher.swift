@@ -8,6 +8,7 @@ public final class MeetingAppWatcher {
     private var systemListeners: [PropertyListener] = []
     private var processListeners: [AudioObjectID: [PropertyListener]] = [:]
     private var lastActivities: [AppActivity] = []
+    private var appsInCall: Set<MeetingApp> = []
 
     public init(onChange: @escaping @MainActor ([AppActivity]) -> Void) {
         self.onChange = onChange
@@ -21,7 +22,8 @@ public final class MeetingAppWatcher {
     }
 
     public func activities() -> [AppActivity] {
-        readActivities()
+        lastActivities = readActivities()
+        return lastActivities
     }
 
     private func listenToSystem() {
@@ -59,15 +61,27 @@ public final class MeetingAppWatcher {
         if !systemListeners.isEmpty {
             listen(to: processes)
         }
+        if !processes.isEmpty {
+            readAppsInCall()
+        }
         return Dictionary(grouping: processes, by: \.app)
             .map { app, processes in
                 AppActivity(
                     app: app,
                     usesMic: processes.contains(where: \.usesMic),
-                    playsSound: processes.contains(where: \.playsSound)
+                    playsSound: processes.contains(where: \.playsSound),
+                    isInCall: appsInCall.contains(app)
                 )
             }
             .sorted { $0.app.name < $1.app.name }
+    }
+
+    private func readAppsInCall() {
+        do {
+            appsInCall = try CallMarker.appsInCall()
+        } catch {
+            audioLog.error("Could not read which apps are in a call: \(error.localizedDescription)")
+        }
     }
 
     private func listen(to processes: [AudioProcess]) {

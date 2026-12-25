@@ -2,8 +2,8 @@
 
 Meetlog is a small macOS menu bar app that turns a meeting into a text file, on your Mac only.
 
-It starts recording by itself when a meeting app starts to use the microphone, and stops when the
-meeting ends. Then it writes the transcript. Each line has a time and a label: "Me" for your microphone,
+It starts recording by itself when a meeting app uses the microphone, or when you join a call with the
+microphone off, and stops when the meeting ends. Then it writes the transcript. Each line has a time and a label: "Me" for your microphone,
 "Others" for everyone else in the meeting.
 
 Please check that recording is allowed where you are, and by your employer, before you use Meetlog.
@@ -11,7 +11,12 @@ Please check that recording is allowed where you are, and by your employer, befo
 ## Which apps start a recording
 
 Microsoft Teams, Zoom, Slack, Chrome, Arc and Firefox. A browser starts a recording for any site that
-uses the microphone, not only for meetings. "Others" is then the sound of every tab, not only the meeting.
+uses the microphone or holds a live call connection while it plays sound, not only for meetings.
+
+In Zoom and Firefox, a call that you join with the microphone off is recorded only once you turn the
+microphone on.
+
+In a browser, "Others" is the sound of every tab, not only the meeting.
 
 Meetlog records one app at a time.
 

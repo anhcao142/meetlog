@@ -1,20 +1,26 @@
 public struct MeetingApp: Sendable, Hashable {
     public let name: String
     public let bundleIDPrefixes: [String]
+    public let hasCallMarker: Bool
 
     public static let all: [MeetingApp] = [
-        MeetingApp(name: "Microsoft Teams", bundleIDPrefixes: ["com.microsoft.teams2", "com.microsoft.vcxpc"]),
-        MeetingApp(name: "Zoom", bundleIDPrefixes: ["us.zoom"]),
-        MeetingApp(name: "Slack", bundleIDPrefixes: ["com.tinyspeck.slackmacgap"]),
-        MeetingApp(name: "Google Chrome", bundleIDPrefixes: ["com.google.Chrome"]),
-        MeetingApp(name: "Arc", bundleIDPrefixes: ["company.thebrowser.Browser"]),
+        MeetingApp(
+            name: "Microsoft Teams",
+            bundleIDPrefixes: ["com.microsoft.teams2", "com.microsoft.vcxpc"],
+            hasCallMarker: true
+        ),
+        MeetingApp(name: "Zoom", bundleIDPrefixes: ["us.zoom"], hasCallMarker: false),
+        MeetingApp(name: "Slack", bundleIDPrefixes: ["com.tinyspeck.slackmacgap"], hasCallMarker: true),
+        MeetingApp(name: "Google Chrome", bundleIDPrefixes: ["com.google.Chrome"], hasCallMarker: true),
+        MeetingApp(name: "Arc", bundleIDPrefixes: ["company.thebrowser.Browser"], hasCallMarker: true),
         MeetingApp(
             name: "Firefox",
             bundleIDPrefixes: [
                 "org.mozilla.firefox",
                 "org.mozilla.plugincontainer",
                 "org.mozilla.firefox-media-plugin-helper",
-            ]
+            ],
+            hasCallMarker: false
         ),
     ]
 

@@ -3,7 +3,7 @@ import Testing
 @testable import MeetlogAudio
 @testable import MeetlogCore
 
-private let absentApp = MeetingApp(name: "Not running", bundleIDPrefixes: ["test.not-running"])
+private let absentApp = MeetingApp(name: "Not running", bundleIDPrefixes: ["test.not-running"], hasCallMarker: false)
 
 struct StreamCaptureTests {
     @Test(arguments: [StreamCapture.Source.app(absentApp), .microphone(of: absentApp)])
