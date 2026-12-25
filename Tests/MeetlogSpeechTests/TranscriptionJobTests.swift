@@ -141,7 +141,9 @@ struct TranscriptionJobTests {
         try await withTemporaryFolder { root in
             let folder = try RecordingFolder.create(in: root, info: sampleInfo)
             try clip.write(to: folder.meFile)
-            try FileManager.default.createDirectory(at: folder.othersFile, withIntermediateDirectories: false)
+            try clip.write(to: folder.othersFile)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0], ofItemAtPath: folder.othersFile.path(percentEncoded: false))
 
             await #expect(throws: CocoaError.self) { try await transcribe(folder) }
         }
