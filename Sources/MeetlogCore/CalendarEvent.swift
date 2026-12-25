@@ -9,31 +9,43 @@ public struct CalendarEvent: Sendable {
     ]
     private static let allLinks = linksByNativeApp.values.flatMap(\.self) + ["meet.google.com"]
 
-    let title: String
+    public let title: String
     let start: Date
     let end: Date
     let linkText: String
     let hasOtherPeople: Bool
+    let emailDomains: [String]
 
-    public init(title: String, start: Date, end: Date, linkText: String, hasOtherPeople: Bool) {
+    public init(
+        title: String, start: Date, end: Date, linkText: String, hasOtherPeople: Bool, emailDomains: [String]
+    ) {
         self.title = title
         self.start = start
         self.end = end
         self.linkText = linkText
         self.hasOtherPeople = hasOtherPeople
+        self.emailDomains = emailDomains
     }
 
-    public static func title(for info: RecordingInfo, end: Date, among events: [CalendarEvent]) -> String? {
-        let appLinks = linksByNativeApp[info.appName] ?? allLinks
-        var candidates: [(title: String, rank: (Int, Int, TimeInterval, TimeInterval))] = []
+    public static func event(for info: RecordingInfo, end: Date, among events: [CalendarEvent]) -> CalendarEvent? {
+        let appLinks = appLinks(for: info.appName)
+        var candidates: [(event: CalendarEvent, rank: (Int, Int, TimeInterval, TimeInterval))] = []
         for event in events where event.hasTitle && event.coversHalf(info.start, end, margin: margin) {
             guard let linkGroup = event.linkGroup(appLinks: appLinks) else { continue }
             let timeGroup = event.coversHalf(info.start, end, margin: 0) ? 0 : 1
             let overlap = max(0, event.overlap(info.start, end, margin: 0))
             let startDistance = abs(event.start.timeIntervalSince(info.start))
-            candidates.append((event.title, (timeGroup, linkGroup, -overlap, startDistance)))
+            candidates.append((event, (timeGroup, linkGroup, -overlap, startDistance)))
         }
-        return candidates.min { $0.rank < $1.rank }?.title
+        return candidates.min { $0.rank < $1.rank }?.event
+    }
+
+    func isMeeting(in appName: String) -> Bool {
+        hasOtherPeople || hasLink(in: Self.appLinks(for: appName))
+    }
+
+    private static func appLinks(for appName: String) -> [String] {
+        linksByNativeApp[appName] ?? allLinks
     }
 
     private var hasTitle: Bool {

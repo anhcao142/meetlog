@@ -11,14 +11,14 @@ enum MeetingCalendar {
         }
     }
 
-    @concurrent static func title(for info: RecordingInfo, end: Date) async -> String? {
+    @concurrent static func event(for info: RecordingInfo, end: Date) async -> CalendarEvent? {
         guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
         guard end >= info.start else { return nil }
         let store = EKEventStore()
         let predicate = store.predicateForEvents(
             withStart: info.start - CalendarEvent.margin, end: end + CalendarEvent.margin, calendars: nil)
         let events = store.events(matching: predicate).compactMap(calendarEvent)
-        return CalendarEvent.title(for: info, end: end, among: events)
+        return CalendarEvent.event(for: info, end: end, among: events)
     }
 
     private static func calendarEvent(_ event: EKEvent) -> CalendarEvent? {
@@ -28,11 +28,15 @@ enum MeetingCalendar {
         guard let title = event.title, let start = event.startDate, let end = event.endDate else { return nil }
         let isOrganizedByOther = event.organizer.map { !$0.isCurrentUser } ?? false
         let linkText = [event.url?.absoluteString, event.location, event.notes].compactMap(\.self)
+        let accountTitles = [event.calendar?.source?.title, event.calendar?.title].compactMap(\.self)
+        let accountDomain = accountTitles.compactMap(EmailAddress.domain(of:)).first
+        let organizerDomain = event.organizer.flatMap { EmailAddress.domain(ofMailto: $0.url) }
         return CalendarEvent(
             title: title,
             start: start,
             end: end,
             linkText: linkText.joined(separator: "\n"),
-            hasOtherPeople: isOrganizedByOther || attendees.contains { !$0.isCurrentUser })
+            hasOtherPeople: isOrganizedByOther || attendees.contains { !$0.isCurrentUser },
+            emailDomains: [accountDomain, organizerDomain].compactMap(\.self))
     }
 }

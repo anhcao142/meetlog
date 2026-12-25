@@ -64,7 +64,7 @@ public enum Transcript {
 
     public static func fileName(_ info: RecordingInfo, title: String?, timeZone: TimeZone) -> String {
         let date = formatter("yyyy-MM-dd HH.mm", timeZone: timeZone).string(from: info.start)
-        let safeTitle = title.map(fileNameTitle) ?? ""
+        let safeTitle = title.map(safeName) ?? ""
         let name = safeTitle.isEmpty ? info.appName : safeTitle
         return "\(date) \(name).txt"
     }
@@ -73,7 +73,7 @@ public enum Transcript {
         title.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
-    private static func fileNameTitle(_ title: String) -> String {
+    static func safeName(_ title: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in onOneLine(title).unicodeScalars {
             if scalar == "/" || scalar == ":" {

@@ -75,10 +75,11 @@ final class TranscriptWriter {
             let isEmptyAndShort = segments.isEmpty && recording.duration < Recording.shortDuration
             if !isEmptyAndShort {
                 let info = recording.info
-                let title = await MeetingCalendar.title(for: info, end: info.start + recording.duration)
+                let event = await MeetingCalendar.event(for: info, end: info.start + recording.duration)
                 let namedSegments = await Self.named(segments, from: recording.folder)
+                let folder = await folder(for: info, event: event)
                 _ = try TranscriptStore.save(
-                    namedSegments, info: info, title: title, in: transcriptsURL, timeZone: .current)
+                    namedSegments, info: info, title: event?.title, in: folder, timeZone: .current)
             }
         } catch {
             // The full error can hold the file path, and with it the title of the calendar event.
@@ -94,6 +95,26 @@ final class TranscriptWriter {
             onProblem(.audioKept)
         }
         return true
+    }
+
+    private func folder(for info: RecordingInfo, event: CalendarEvent?) async -> URL {
+        do {
+            guard let companies = try await Self.companies(in: transcriptsURL) else { return transcriptsURL }
+            let folderName = companies.folderName(for: info, event: event)
+            return transcriptsURL.appending(path: folderName, directoryHint: .isDirectory)
+        } catch {
+            // The full error can hold what the file says.
+            let failure = error as NSError
+            logger.error(
+                "Companies were not read: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
+            onProblem(.companiesUnreadable)
+            return transcriptsURL
+        }
+    }
+
+    @concurrent
+    private nonisolated static func companies(in folder: URL) async throws -> CompanyList? {
+        try CompanyFile.companies(in: folder)
     }
 
     @concurrent

@@ -41,6 +41,34 @@ struct TranscriptStoreTests {
         }
     }
 
+    @Test func saveCreatesAPrivateCompanyFolder() async throws {
+        try await withTemporaryFolder { root in
+            let transcripts = root.appending(path: "Transcripts", directoryHint: .isDirectory)
+            let company = transcripts.appending(path: "Acme", directoryHint: .isDirectory)
+
+            _ = try save(in: company)
+
+            #expect(try permissions(of: transcripts) == 0o700)
+            #expect(try permissions(of: company) == 0o700)
+        }
+    }
+
+    @Test func saveLooksForAFreeNameInTheCompanyFolder() async throws {
+        try await withTemporaryFolder { root in
+            let company = root.appending(path: "Acme", directoryHint: .isDirectory)
+            let fileName = Transcript.fileName(sampleInfo, title: nil, timeZone: .gmt)
+            _ = try save(in: root)
+
+            let first = try save(in: company)
+            let second = try save(in: company)
+
+            #expect(first.lastPathComponent == fileName)
+            #expect(second.lastPathComponent == "\(fileName.dropLast(4)) 2.txt")
+            let names = try FileManager.default.contentsOfDirectory(atPath: company.path(percentEncoded: false))
+            #expect(Set(names) == [first.lastPathComponent, second.lastPathComponent])
+        }
+    }
+
     @Test func saveNumbersTheSameTitle() async throws {
         try await withTemporaryFolder { folder in
             let title = String(repeating: "Họp đánh giá hiệu suất ", count: 20)

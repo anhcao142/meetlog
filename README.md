@@ -31,6 +31,7 @@ apps keep the microphone open while you are muted.
   menu opens it.
 - A transcript is named after the meeting in your Mac calendar. Without a matching event, it has the name
   of the app.
+- If you work for several companies, each one can have its own folder. See Companies below.
 - English is the only language.
 - In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
   allow it under Permissions. The lines say "Others" when Meetlog is not sure. In a call with several other
@@ -38,6 +39,29 @@ apps keep the microphone open while you are muted.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
 - Headphones give cleaner "Me" lines. With speakers, the microphone also hears the other people.
+
+### Companies
+
+To get one folder per company, create the file `companies.json` in the `Meetlog` folder:
+
+```json
+{
+  "companies": [
+    { "folder": "Acme", "emailDomains": ["acme.com", "acme.io"] },
+    { "folder": "Example", "emailDomains": ["example.com"], "apps": ["Microsoft Teams"] }
+  ]
+}
+```
+
+The calendar event of the meeting decides first, by the email domain of its calendar account, then of its
+organizer. The app comes next, but it comes before an event with no meeting link and no other people, such as
+focus time. A transcript that fits no company goes to the `Unsorted` folder.
+
+`emailDomains` and `apps` are optional. `apps` accepts `Microsoft Teams`, `Zoom`, `Slack`, `Google Chrome`,
+`Arc` and `Firefox`.
+
+Without the file, transcripts go straight into the `Meetlog` folder. Meetlog reads the file for every new
+transcript, never changes it, and does not move older transcripts.
 
 ## Privacy
 
@@ -51,8 +75,9 @@ Meetlog only listens. It does not mute your call or change your sound settings.
 macOS asks for three permissions:
 
 1. **Microphone**, when Meetlog opens for the first time.
-2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts and never changes
-   your calendar. If you refuse, transcripts have the name of the app.
+2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts and to
+   find their company, and never changes your calendar. If you refuse, transcripts have the name of the app,
+   and only the app can tell the company.
 3. **System audio recording**, when the first meeting starts. Meetlog uses it only for the sound of the
    meeting app.
 

@@ -26,6 +26,10 @@ enum Problem: String {
     case transcriptFailed = """
         A transcript could not be written. Please quit and reopen Meetlog to try again.
         """
+    case companiesUnreadable = """
+        Your companies could not be read, so a transcript was saved straight in the Meetlog folder. Please check \
+        the file companies.json there.
+        """
     case audioKept = """
         The audio of a finished meeting was not deleted. Please quit and reopen Meetlog to try again.
         """

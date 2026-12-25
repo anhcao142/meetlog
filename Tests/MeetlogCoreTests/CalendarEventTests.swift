@@ -14,14 +14,15 @@ import Testing
         _ title: String, _ start: Double, _ end: Double, link: String = "", hasOtherPeople: Bool = false
     ) -> CalendarEvent {
         CalendarEvent(
-            title: title, start: minute(start), end: minute(end), linkText: link, hasOtherPeople: hasOtherPeople)
+            title: title, start: minute(start), end: minute(end), linkText: link,
+            hasOtherPeople: hasOtherPeople, emailDomains: [])
     }
 
     private func title(
         _ appName: String, from start: Double, to end: Double, among events: [CalendarEvent]
     ) -> String? {
         let info = RecordingInfo(appName: appName, start: minute(start))
-        return CalendarEvent.title(for: info, end: minute(end), among: events)
+        return CalendarEvent.event(for: info, end: minute(end), among: events)?.title
     }
 
     @Test func findsMeetingJoinedTwoMinutesEarly() {
