@@ -36,7 +36,6 @@ final class SearchResultList: NSScrollView, NSTableViewDataSource, NSTableViewDe
     func show(_ newHits: [SearchHit], keepingSelection: Bool = false) {
         let selectedPath = keepingSelection ? selectedHit?.path : nil
         let keptRow = newHits.firstIndex { $0.path == selectedPath }
-        cancelSnippets()
         hits = newHits
         isUpdating = true
         tableView.reloadData()
@@ -50,7 +49,7 @@ final class SearchResultList: NSScrollView, NSTableViewDataSource, NSTableViewDe
 
     func cancelSnippets() {
         tableView.enumerateAvailableRowViews { rowView, _ in
-            (rowView.view(atColumn: 0) as? SearchResultCell)?.cancelSnippet()
+            cancelSnippet(in: rowView)
         }
     }
 
@@ -66,10 +65,18 @@ final class SearchResultList: NSScrollView, NSTableViewDataSource, NSTableViewDe
         return cell
     }
 
+    func tableView(_ tableView: NSTableView, didRemove rowView: NSTableRowView, forRow row: Int) {
+        cancelSnippet(in: rowView)
+    }
+
     func tableViewSelectionDidChange(_ notification: Notification) {
         if !isUpdating {
             onSelect(selectedHit)
         }
+    }
+
+    private func cancelSnippet(in rowView: NSTableRowView) {
+        (rowView.view(atColumn: 0) as? SearchResultCell)?.cancelSnippet()
     }
 
     private func select(_ row: Int) {
@@ -127,7 +134,6 @@ private final class SearchResultCell: NSTableCellView {
         titleLabel.stringValue = hit.title
         detailLabel.stringValue = [date, hit.company].compactMap(\.self).joined(separator: " · ")
         snippetLabel.stringValue = ""
-        loading?.cancel()
         loading = Task {
             // A damaged index also stops the search itself, and the window says so then.
             guard let snippet = try? await loadSnippet(), !Task.isCancelled else { return }

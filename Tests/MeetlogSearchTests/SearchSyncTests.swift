@@ -11,6 +11,15 @@ struct SearchSyncTests {
         try bytes.write(to: fixture.indexURL)
     }
 
+    private func openFileCount(at url: URL) -> Int {
+        let name = url.deletingLastPathComponent().lastPathComponent + "/" + url.lastPathComponent
+        return (0..<getdtablesize()).count { descriptor in
+            var path = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+            guard fcntl(descriptor, F_GETPATH, &path) != -1 else { return false }
+            return String(decoding: path.prefix { $0 != 0 }, as: UTF8.self).hasSuffix(name)
+        }
+    }
+
     private func permissions(of path: String) throws -> Int? {
         try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? Int
     }
@@ -68,6 +77,50 @@ struct SearchSyncTests {
                 withDestinationPath: target.deletingLastPathComponent().path(percentEncoded: false))
 
             #expect(try await fixture.syncedPaths(for: "harbor") == ["Acme/a.txt"])
+        }
+    }
+
+    @Test func linkToACompanyFolderIsACompany() async throws {
+        try await withSearchFixture { fixture in
+            let target = fixture.root.appending(path: "Elsewhere", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            try Data("harbor".utf8).write(to: target.appending(path: "a.txt", directoryHint: .notDirectory))
+            try fixture.write("harbor", to: "top.txt")
+            for (link, path) in [("Acme", "Elsewhere"), ("file.txt", "Elsewhere/a.txt"), ("Broken", "Gone")] {
+                try FileManager.default.createSymbolicLink(
+                    atPath: fixture.url(link).path(percentEncoded: false),
+                    withDestinationPath: fixture.root.path(percentEncoded: false) + "/" + path)
+            }
+
+            #expect(try await fixture.index.sync().companies == ["Acme"])
+            #expect(try await Set(fixture.paths(for: "harbor")) == ["top.txt", "Acme/a.txt"])
+            #expect(try await fixture.paths(for: "harbor", company: "Acme") == ["Acme/a.txt"])
+        }
+    }
+
+    @Test func unreadableCompanyFolderIsNotListed() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("harbor", to: "Acme/a.txt")
+            try fixture.write("harbor", to: "Example/b.txt")
+            let path = fixture.url("Acme").path(percentEncoded: false)
+            try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: path) }
+
+            #expect(try await fixture.index.sync().companies == ["Example"])
+            #expect(try await fixture.paths(for: "harbor") == ["Example/b.txt"])
+        }
+    }
+
+    @Test func fileThatChangesDuringTheSyncIsLeftForTheNextOne() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("the harb", to: "a.txt")
+            let listed = TranscriptFile(path: "a.txt", company: nil, size: 10, modification: sampleDate(day: 0))
+
+            try await fixture.index.sync(to: [listed])
+            #expect(try await fixture.paths(for: "").isEmpty)
+
+            try fixture.write("the harbor", to: "a.txt")
+            #expect(try await fixture.syncedPaths(for: "harbor") == ["a.txt"])
         }
     }
 
@@ -236,6 +289,84 @@ struct SearchSyncTests {
             try fixture.write("harbor", to: "b.txt")
 
             #expect(try await Set(fixture.syncedPaths(for: "harbor")) == ["a.txt", "b.txt"])
+        }
+    }
+
+    @Test func indexBuiltAgainWhileItIsOpenIsAChange() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("harbor", to: "a.txt")
+            _ = try await fixture.index.sync()
+
+            try FileManager.default.removeItem(at: fixture.indexURL)
+            try fixture.write("harbor", to: "b.txt")
+            #expect(try await fixture.index.sync().hasChanges)
+            #expect(try await !fixture.index.sync().hasChanges)
+
+            try Database(file: fixture.indexURL).execute("DROP TABLE entry")
+            #expect(try await fixture.paths(for: "harbor").count == 2)
+            #expect(try await fixture.index.sync().hasChanges)
+            #expect(try await !fixture.index.sync().hasChanges)
+        }
+    }
+
+    @Test func closedIndexOpensAgainByItself() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("harbor", to: "a.txt")
+            _ = try await fixture.index.sync()
+            #expect(openFileCount(at: fixture.indexURL) == 1)
+
+            await fixture.index.close()
+            #expect(openFileCount(at: fixture.indexURL) == 0)
+
+            #expect(try await fixture.paths(for: "harbor") == ["a.txt"])
+            #expect(try await !fixture.index.sync().hasChanges)
+        }
+    }
+
+    @Test func cancelledSyncDoesNotOpenAClosedIndex() async throws {
+        try await withSearchFixture { fixture in
+            _ = try await fixture.index.sync()
+            await fixture.index.close()
+
+            let sync = Task {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return try await fixture.index.sync()
+            }
+
+            await #expect(throws: CancellationError.self) { try await sync.value }
+            #expect(openFileCount(at: fixture.indexURL) == 0)
+        }
+    }
+
+    @Test func fullDiskKeepsTheIndex() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("harbor", to: "a.txt")
+            _ = try await fixture.index.sync()
+            try await fixture.index.execute("PRAGMA max_page_count = 1")
+            try fixture.write((0..<20_000).map { "word\($0)" }.joined(separator: " "), to: "b.txt")
+
+            let error = await #expect(throws: DatabaseError.self) { try await fixture.index.sync() }
+
+            #expect(error?.code == SQLITE_FULL)
+            #expect(try await fixture.paths(for: "harbor") == ["a.txt"])
+        }
+    }
+
+    @Test func lockedIndexIsKept() async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("harbor", to: "a.txt")
+            _ = try await fixture.index.sync()
+            try await fixture.index.execute("PRAGMA busy_timeout = 0")
+            let other = try Database(file: fixture.indexURL)
+            try other.execute("BEGIN IMMEDIATE")
+            try fixture.write("harbor", to: "b.txt")
+
+            let error = await #expect(throws: DatabaseError.self) { try await fixture.index.sync() }
+
+            #expect(error?.code == SQLITE_BUSY)
+            #expect(try await fixture.paths(for: "harbor") == ["a.txt"])
+            try other.execute("ROLLBACK")
+            #expect(try await fixture.syncedPaths(for: "harbor").count == 2)
         }
     }
 

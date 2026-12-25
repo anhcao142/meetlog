@@ -1,5 +1,4 @@
 import Foundation
-import MeetlogCore
 import Testing
 
 @testable import MeetlogSearch
@@ -59,6 +58,16 @@ struct SearchFixture {
 
     func indexBytes() throws -> Data {
         try Data(contentsOf: indexURL)
+    }
+}
+
+extension SearchIndex {
+    func execute(_ sql: String) throws {
+        try database().execute(sql)
+    }
+
+    func sync(to files: [TranscriptFile]) throws {
+        try update(database(), to: files)
     }
 }
 

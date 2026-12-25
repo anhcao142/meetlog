@@ -47,7 +47,7 @@ final class SearchWindow: NSObject, NSWindowDelegate {
         companyMenu.action = #selector(searchChanged)
         companyMenu.isHidden = true
         resultList.loadSnippet = { [index] in try await index.snippet(of: $0) }
-        resultList.onSelect = { [unowned self] in read($0) }
+        resultList.onSelect = { [weak self] in self?.read($0) }
         syncing = Task { [weak self, syncRequests] in
             for await _ in syncRequests {
                 await self?.syncIndex()
@@ -75,6 +75,8 @@ final class SearchWindow: NSObject, NSWindowDelegate {
         searching?.cancel()
         reading?.cancel()
         resultList.show([])
+        Task { [index] in await index.close() }
+        window.delegate = nil
         onClose()
     }
 
@@ -138,6 +140,9 @@ final class SearchWindow: NSObject, NSWindowDelegate {
         let failure = error as NSError
         logger.error("Search failed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
         isSynced = false
+        searching?.cancel()
+        reading?.cancel()
+        resultList.cancelSnippets()
         show(message: "The search does not work because its index could not be built.", isShown: true)
     }
 

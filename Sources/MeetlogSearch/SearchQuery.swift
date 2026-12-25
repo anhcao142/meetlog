@@ -7,10 +7,9 @@ struct SearchQuery {
     private static let stemMinimum = 3
     private static let finalEndings = ["ing", "ings", "ed", "ion", "ions", "ment", "ments", "ness"]
     private static let endings = [
-        "ing", "ings", "ed", "er", "ers", "ment", "ments", "ness", "ion", "ions", "ation", "ations", "ization",
-        "izations", "ize", "izing", "ized", "ate", "ating", "ated", "ity", "ities", "ive", "ively", "able", "ably",
-        "ible", "ability", "ibility", "al", "ally", "ical", "ically", "ance", "ence", "ant", "ent", "ently", "ful",
-        "fully", "ous", "ously", "ism", "ly", "es",
+        "ing", "ed", "er", "ment", "ness", "ion", "ation", "ization", "ize", "izing", "ized", "ate", "ating", "ated",
+        "ity", "ive", "ively", "able", "ably", "ible", "ability", "ibility", "al", "ally", "ical", "ically", "ance",
+        "ence", "ant", "ent", "ently", "ful", "fully", "ous", "ously", "ism", "ly", "es",
     ]
 
     private let phrases: [String]
@@ -38,15 +37,15 @@ struct SearchQuery {
 
     var expressions: [String] {
         guard let last = phrases.last else { return [] }
-        let completions = isLastUnfinished ? Self.completions(of: last) : []
-        var strictToLoose = [expression(joinedBy: "AND", last: last, completions: [])]
-        if !completions.isEmpty {
-            strictToLoose.append(expression(joinedBy: "AND", last: last, completions: completions))
-        }
-        if phrases.count > 1 {
-            strictToLoose.append(expression(joinedBy: "OR", last: last, completions: completions))
-        }
-        return strictToLoose
+        let completions = completions(of: last)
+        let strictExpression = expression(joinedBy: "AND", last: last, completions: [])
+        if completions.isEmpty { return [strictExpression] }
+        return [strictExpression, expression(joinedBy: "AND", last: last, completions: completions)]
+    }
+
+    var looseExpression: String? {
+        guard phrases.count > 1, let last = phrases.last else { return nil }
+        return expression(joinedBy: "OR", last: last, completions: completions(of: last))
     }
 
     private func expression(joinedBy operation: String, last: String, completions: [String]) -> String {
@@ -75,11 +74,13 @@ struct SearchQuery {
     }
 
     // The index holds "meet" for "meeting", so the beginning "meeti" finds nothing until its ending is complete.
-    private static func completions(of phrase: String) -> [String] {
+    private func completions(of phrase: String) -> [String] {
+        guard isLastUnfinished else { return [] }
         var completions: [String] = []
-        for ending in endings {
+        for ending in Self.endings {
             for length in (1..<ending.count).reversed() {
-                guard stemLength(of: phrase, without: String(ending.prefix(length))) >= stemMinimum else { continue }
+                let stemLength = Self.stemLength(of: phrase, without: String(ending.prefix(length)))
+                guard stemLength >= Self.stemMinimum else { continue }
                 completions.append(phrase + ending.dropFirst(length))
                 break
             }

@@ -1,4 +1,3 @@
-import Foundation
 import Testing
 
 @testable import MeetlogSearch
@@ -73,6 +72,18 @@ struct SearchQueryTests {
                 try await fixture.expect(text, finds: ["a.txt"])
                 try await fixture.expect("the \(text)", finds: ["a.txt"])
             }
+        }
+    }
+
+    @Test(arguments: [("runn", "runner", "running"), ("plann", "planner", "planning"), ("taxi", "taxi", "tax")])
+    func wordsThatStartAsTypedComeBeforeOtherForms(text: String, typed: String, other: String) async throws {
+        try await withSearchFixture { fixture in
+            try fixture.write("the \(typed) today", to: "typed.txt", day: 0)
+            try fixture.write("the \(other) today", to: "other.txt", day: 1)
+            _ = try await fixture.index.sync()
+
+            #expect(try await fixture.paths(for: text) == ["typed.txt", "other.txt"])
+            #expect(try await fixture.paths(for: "the \(text)") == ["typed.txt", "other.txt"])
         }
     }
 

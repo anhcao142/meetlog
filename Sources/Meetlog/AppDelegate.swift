@@ -22,6 +22,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             searchWindow?.sync()
         },
         onProblem: { [unowned self] problem in show(problem) })
+    private lazy var searchIndex = SearchIndex(
+        file: recordingsURL.deletingLastPathComponent().appending(path: "search.sqlite", directoryHint: .notDirectory),
+        transcriptsURL: transcriptsURL,
+        timeZone: .autoupdatingCurrent)
     private var liveWindow: LiveWindow?
     private var searchWindow: SearchWindow?
     private var problem: Problem?
@@ -69,10 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func searchTranscripts() {
         if searchWindow == nil {
-            let indexURL = recordingsURL.deletingLastPathComponent()
-                .appending(path: "search.sqlite", directoryHint: .notDirectory)
-            let index = SearchIndex(file: indexURL, transcriptsURL: transcriptsURL, timeZone: .current)
-            searchWindow = SearchWindow(index: index) { [unowned self] in searchWindow = nil }
+            searchWindow = SearchWindow(index: searchIndex) { [unowned self] in searchWindow = nil }
         }
         searchWindow?.show()
     }

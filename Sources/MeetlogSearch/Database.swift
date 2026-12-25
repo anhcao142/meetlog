@@ -6,6 +6,14 @@ struct DatabaseError: CustomNSError {
     let code: Int32
 
     var errorCode: Int { Int(code) }
+
+    var isCuredByRebuild: Bool {
+        // SQLite on macOS reports this for a file that was deleted while it was open.
+        let deletedWhileOpen = SQLITE_IOERR | (27 << 8)
+        // A missing table is a plain SQLITE_ERROR.
+        let curedCodes = [SQLITE_CORRUPT, SQLITE_NOTADB, SQLITE_ERROR, SQLITE_READONLY]
+        return code == deletedWhileOpen || curedCodes.contains(code & 0xff)
+    }
 }
 
 enum DatabaseValue {

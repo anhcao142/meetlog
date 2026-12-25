@@ -35,6 +35,7 @@ public actor SearchIndex {
     private let transcriptsURL: URL
     private let timeZone: TimeZone
     private var openedDatabase: Database?
+    private var hasUnreportedChanges = false
 
     public init(file: URL, transcriptsURL: URL, timeZone: TimeZone) {
         self.file = file
@@ -43,21 +44,37 @@ public actor SearchIndex {
     }
 
     public func sync() throws -> SearchSync {
+        try Task.checkCancellation()
         let folder = try TranscriptFolder(url: transcriptsURL)
-        let hasChanges = try repairing { try update($0, to: folder.files) }
+        do {
+            try update(try database(), to: folder.files)
+        } catch let error as DatabaseError where error.isCuredByRebuild {
+            try rebuild(from: folder.files)
+        }
+        let hasChanges = hasUnreportedChanges
+        hasUnreportedChanges = false
         return SearchSync(companies: folder.companies, hasChanges: hasChanges)
+    }
+
+    public func close() {
+        openedDatabase = nil
     }
 
     public func hits(for text: String, company: String?) throws -> [SearchHit] {
         try Task.checkCancellation()
-        let expressions = SearchQuery(text).expressions
+        let query = SearchQuery(text)
         return try repairing { database in
-            if expressions.isEmpty { return try newestHits(in: company, from: database) }
-            for expression in expressions {
-                let hits = try rankedHits(for: expression, in: company, from: database)
-                if !hits.isEmpty { return hits }
+            if query.expressions.isEmpty { return try newestHits(in: company, from: database) }
+            var hits: [SearchHit] = []
+            for expression in query.expressions where hits.count < ScoredHit.countLimit {
+                let foundPaths = Set(hits.map(\.path))
+                hits += try rankedHits(for: expression, in: company, from: database)
+                    .filter { !foundPaths.contains($0.path) }
             }
-            return []
+            if hits.isEmpty, let looseExpression = query.looseExpression {
+                return try rankedHits(for: looseExpression, in: company, from: database)
+            }
+            return Array(hits.prefix(ScoredHit.countLimit))
         }
     }
 
@@ -141,17 +158,17 @@ extension SearchIndex {
     private func repairing<Value>(_ body: (Database) throws -> Value) throws -> Value {
         do {
             return try body(try database())
-        } catch let error as CancellationError {
-            throw error
-        } catch {
-            let folder = try TranscriptFolder(url: transcriptsURL)
-            let database = try newDatabase()
-            _ = try update(database, to: folder.files)
-            return try body(database)
+        } catch let error as DatabaseError where error.isCuredByRebuild {
+            try rebuild(from: try TranscriptFolder(url: transcriptsURL).files)
+            return try body(try database())
         }
     }
 
-    private func database() throws -> Database {
+    private func rebuild(from files: [TranscriptFile]) throws {
+        try update(try newDatabase(), to: files)
+    }
+
+    func database() throws -> Database {
         if let openedDatabase { return openedDatabase }
         let database = try Database(file: file)
         let version = try database.rows("PRAGMA user_version") { $0.integer(0) }.first
@@ -172,10 +189,11 @@ extension SearchIndex {
         let database = try Database(file: file)
         try database.transaction { try database.execute(Self.layout) }
         openedDatabase = database
+        hasUnreportedChanges = true
         return database
     }
 
-    private func update(_ database: Database, to files: [TranscriptFile]) throws -> Bool {
+    func update(_ database: Database, to files: [TranscriptFile]) throws {
         let entries = try database.rows("SELECT path, company, size, modification, id FROM transcript") { row in
             let file = TranscriptFile(
                 path: row.text(0) ?? "",
@@ -188,15 +206,15 @@ extension SearchIndex {
         let staleEntries = entries.filter { filesByPath[$0.file.path] != $0.file }
         let currentPaths = Set(entries.map(\.file.path)).subtracting(staleEntries.map(\.file.path))
         let newFiles = files.filter { !currentPaths.contains($0.path) }
-        if staleEntries.isEmpty, newFiles.isEmpty { return false }
+        if staleEntries.isEmpty, newFiles.isEmpty { return }
         if staleEntries.count * Self.rebuildShare > entries.count {
-            _ = try update(try newDatabase(), to: files)
-            return true
+            return try rebuild(from: files)
         }
 
         var addedCount = 0
         try database.transaction {
             for entry in staleEntries {
+                try Task.checkCancellation()
                 try database.run("DELETE FROM entry WHERE rowid = ?", [.integer(entry.id)])
                 try database.run("DELETE FROM transcript WHERE id = ?", [.integer(entry.id)])
             }
@@ -206,12 +224,14 @@ extension SearchIndex {
                 addedCount += isAdded ? 1 : 0
             }
         }
-        return !staleEntries.isEmpty || addedCount > 0
+        if !staleEntries.isEmpty || addedCount > 0 {
+            hasUnreportedChanges = true
+        }
     }
 
     private func add(_ file: TranscriptFile, to database: Database) throws -> Bool {
         let url = transcriptsURL.appending(path: file.path, directoryHint: .notDirectory)
-        guard let contents = Self.contents(of: url) else { return false }
+        guard let contents = Self.contents(of: url), contents.utf8.count == file.size else { return false }
         let document = document(contents, at: file.path, modification: file.modification)
         try database.run(
             "INSERT INTO transcript(path, company, date, title, size, modification) VALUES(?, ?, ?, ?, ?, ?)",

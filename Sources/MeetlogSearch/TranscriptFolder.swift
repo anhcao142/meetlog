@@ -9,7 +9,7 @@ struct TranscriptFile: Equatable {
 
 struct TranscriptFolder {
     private static let keys: Set<URLResourceKey> = [
-        .isDirectoryKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey,
+        .isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey, .contentModificationDateKey,
     ]
 
     private(set) var companies: [String] = []
@@ -23,19 +23,22 @@ struct TranscriptFolder {
             return
         }
         for item in items {
-            let name = item.lastPathComponent
-            if (try? item.resourceValues(forKeys: Self.keys))?.isDirectory == true {
-                companies.append(name)
+            guard let values = try? item.resourceValues(forKeys: Self.keys) else { continue }
+            let mayBeFolder = values.isDirectory == true || values.isSymbolicLink == true
+            if mayBeFolder {
+                addCompany(item.lastPathComponent, in: url)
             } else {
-                addFile(item, path: name, company: nil)
+                addFile(item, path: item.lastPathComponent, company: nil)
             }
         }
-        for company in companies {
-            let folder = url.appending(path: company, directoryHint: .isDirectory)
-            guard let items = try? Self.items(in: folder) else { continue }
-            for item in items {
-                addFile(item, path: "\(company)/\(item.lastPathComponent)", company: company)
-            }
+    }
+
+    private mutating func addCompany(_ name: String, in url: URL) {
+        let folder = url.appending(path: name, directoryHint: .isDirectory)
+        guard let items = try? Self.items(in: folder) else { return }
+        companies.append(name)
+        for item in items {
+            addFile(item, path: "\(name)/\(item.lastPathComponent)", company: name)
         }
     }
 
