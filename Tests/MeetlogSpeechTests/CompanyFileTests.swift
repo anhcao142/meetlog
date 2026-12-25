@@ -1,5 +1,4 @@
 import Foundation
-import MeetlogCore
 import MeetlogSpeech
 import Testing
 

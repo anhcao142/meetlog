@@ -79,9 +79,14 @@ final class TranscriptWriter {
                 let event = await MeetingCalendar.event(
                     for: info, end: info.start + recording.duration, meetCode: SpeakerReading.meetCode(in: readings))
                 let namedSegments = await Self.named(segments, readings: readings)
-                let folder = await folder(for: info, event: event)
+                var folder = transcriptsURL
+                var title = event?.title
+                if let companies = await companies() {
+                    folder.append(path: companies.folderName(for: info, event: event), directoryHint: .isDirectory)
+                    title = event.flatMap { companies.title(for: info, event: $0) }
+                }
                 _ = try TranscriptStore.save(
-                    namedSegments, info: info, title: event?.title, in: folder, timeZone: .current)
+                    namedSegments, info: info, title: title, in: folder, timeZone: .current)
             }
         } catch {
             // The full error can hold the file path, and with it the title of the calendar event.
@@ -99,18 +104,16 @@ final class TranscriptWriter {
         return true
     }
 
-    private func folder(for info: RecordingInfo, event: CalendarEvent?) async -> URL {
+    private func companies() async -> CompanyList? {
         do {
-            guard let companies = try await Self.companies(in: transcriptsURL) else { return transcriptsURL }
-            let folderName = companies.folderName(for: info, event: event)
-            return transcriptsURL.appending(path: folderName, directoryHint: .isDirectory)
+            return try await Self.companies(in: transcriptsURL)
         } catch {
             // The full error can hold what the file says.
             let failure = error as NSError
             logger.error(
                 "Companies were not read: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
             onProblem(.companiesUnreadable)
-            return transcriptsURL
+            return nil
         }
     }
 

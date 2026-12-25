@@ -1,5 +1,3 @@
-import Foundation
-
 public struct CompanyList: Decodable, Sendable {
     private static let unsortedFolderName = "Unsorted"
 
@@ -7,10 +5,20 @@ public struct CompanyList: Decodable, Sendable {
 
     public func folderName(for info: RecordingInfo, event: CalendarEvent?) -> String {
         let eventCompany = event.flatMap { company(for: $0.emailDomains) }
-        let appCompany = companies.first { $0.apps.contains(info.appName) }
+        let appCompany = company(for: info)
         let isMeeting = event?.isMeeting(in: info.appName) ?? false
         let evidence = isMeeting ? [eventCompany, appCompany] : [appCompany, eventCompany]
         return evidence.compactMap(\.self).first?.folderName ?? Self.unsortedFolderName
+    }
+
+    public func title(for info: RecordingInfo, event: CalendarEvent) -> String? {
+        guard !event.isMeeting(in: info.appName), let appCompany = company(for: info) else { return event.title }
+        guard let eventCompany = company(for: event.emailDomains) else { return event.title }
+        return eventCompany.folderName == appCompany.folderName ? event.title : nil
+    }
+
+    private func company(for info: RecordingInfo) -> Company? {
+        companies.first { $0.apps.contains(info.appName) }
     }
 
     private func company(for emailDomains: [String]) -> Company? {

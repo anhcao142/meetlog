@@ -78,6 +78,21 @@ import Testing
         #expect(try folderName(example, event: focusTime) == "Acme")
     }
 
+    @Test(arguments: [
+        ("Microsoft Teams", "acme.com", false, nil),
+        ("Microsoft Teams", "acme.com", true, "Planning"),
+        ("Microsoft Teams", "example.com", false, "Planning"),
+        ("Microsoft Teams", "gmail.com", false, "Planning"),
+        ("Zoom", "acme.com", false, "Planning"),
+    ])
+    func focusTimeOfAnotherCompanyGivesNoTitle(
+        appName: String, domain: String, hasOtherPeople: Bool, title: String?
+    ) throws {
+        let info = RecordingInfo(appName: appName, start: Self.start)
+        let event = event(hasOtherPeople: hasOtherPeople, emailDomains: [domain])
+        #expect(try companies(example).title(for: info, event: event) == title)
+    }
+
     @Test func appDecidesWhenTheEventFitsNoCompany() throws {
         let meeting = event(hasOtherPeople: true, emailDomains: ["gmail.com"])
         #expect(try folderName(example, appName: "Microsoft Teams", event: meeting) == "Example")

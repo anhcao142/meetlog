@@ -29,14 +29,15 @@ enum MeetingCalendar {
         let isOrganizedByOther = event.organizer.map { !$0.isCurrentUser } ?? false
         let linkText = [event.url?.absoluteString, event.location, event.notes].compactMap(\.self)
         let accountTitles = [event.calendar?.source?.title, event.calendar?.title].compactMap(\.self)
-        let accountDomain = accountTitles.compactMap(EmailAddress.domain(of:)).first
-        let organizerDomain = event.organizer.flatMap { EmailAddress.domain(ofMailto: $0.url) }
+        let people = [attendees.first(where: \.isCurrentUser), event.organizer].compactMap(\.self)
+        let accountDomains = accountTitles.compactMap(EmailAddress.domain(of:))
+        let peopleDomains = people.compactMap { EmailAddress.domain(ofMailto: $0.url) }
         return CalendarEvent(
             title: title,
             start: start,
             end: end,
             linkText: linkText.joined(separator: "\n"),
             hasOtherPeople: isOrganizedByOther || attendees.contains { !$0.isCurrentUser },
-            emailDomains: [accountDomain, organizerDomain].compactMap(\.self))
+            emailDomains: accountDomains + peopleDomains)
     }
 }
