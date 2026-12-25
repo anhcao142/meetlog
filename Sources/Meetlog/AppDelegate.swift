@@ -50,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.mainMenu = shortcutMenu()
         UNUserNotificationCenter.current().delegate = notifier
+        notifier.removeRecording()
         refresh()
         excludeRecordingsFromBackups()
         writeUnfinishedRecordings()
@@ -212,6 +213,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let currentProblem, currentProblem != .liveTranscriptStopped else { return }
         guard !announcedProblems.contains(currentProblem) else { return }
         announcedProblems.insert(currentProblem)
+        if currentProblem == .othersSilentSoFar {
+            announcedProblems.insert(.othersWereSilent)
+        }
         notifier.announceProblem()
     }
 
