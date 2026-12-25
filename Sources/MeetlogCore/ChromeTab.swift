@@ -13,6 +13,11 @@ public enum ChromeTab {
         return title.isEmpty || isMeet(title) ? nil : title
     }
 
+    // A window can hide its tabs, so without any tab nothing is known.
+    public static func isMeetClosed(labels: [String]) -> Bool {
+        !labels.isEmpty && !labels.contains(where: isMeet)
+    }
+
     private static func isMeet(_ title: String) -> Bool {
         title.prefix { $0.isLetter || $0.isNumber } == meetTitle
     }

@@ -2,8 +2,7 @@ import AppKit
 import ApplicationServices
 import MeetlogCore
 
-final class MeetWindows {
-    static let chromeID = "com.google.Chrome"
+final class CallWindows {
     private static let pageTreeAttribute = "AXEnhancedUserInterface"
     private static let classesAttribute = "AXDOMClassList"
     private static let webAreaRole = "AXWebArea"
@@ -15,6 +14,7 @@ final class MeetWindows {
         let processID: pid_t
         let frame: CGRect
         let isMain: Bool
+        let isMeet: Bool
     }
 
     private struct Page {
@@ -41,27 +41,32 @@ final class MeetWindows {
 
     private struct WindowReading {
         let elements: [PageElement]?
-        let isMuted: Bool?
+        let microphone: Microphone?
+        var hasLeftCall = false
     }
 
+    private let app: ReadableApp
     private let isStopped: () -> Bool
     private var wasPageTreeOpen: [AXUIElement: Bool] = [:]
     private var pages: [AXUIElement: Page] = [:]
     private var chromeWindows: [AXUIElement] = []
     private var tabStrips: [AXUIElement: TabStrip] = [:]
     private var meetCodes: Set<String> = []
-    private(set) var mutedWindows: [Bool] = []
+    private var isMeetShown = false
+    private var microphoneButtons: [AXUIElement: AXUIElement] = [:]
+    private(set) var isMuted: Bool?
+    private(set) var tabLabels: [String] = []
 
-    init(isStopped: @escaping () -> Bool) {
+    init(of app: ReadableApp, isStopped: @escaping () -> Bool) {
+        self.app = app
         self.isStopped = isStopped
     }
 
-    var hasFoundMeet: Bool { !wasPageTreeOpen.isEmpty }
+    var hasFoundCall: Bool { !wasPageTreeOpen.isEmpty }
 
     var meetCode: String? { meetCodes.count == 1 ? meetCodes.first : nil }
 
     func visibleElements() throws -> [PageElement]? {
-        mutedWindows = []
         let windows = try callWindows()
         let listedWindows = windows.isEmpty ? [] : Self.listedWindows()
         let displays = windows.isEmpty ? [] : Self.displays()
@@ -75,22 +80,65 @@ final class MeetWindows {
         }
         let visibleIDs = Set(visibleWindows.map(\.element))
         pages = pages.filter { visibleIDs.contains($0.key) }
-        let readings = try visibleWindows.map { try read($0.element) }
-        mutedWindows = readings.compactMap(\.isMuted)
-        let elementsByWindow = readings.compactMap(\.elements)
+        microphoneButtons = try microphoneButtons.filter { try isOpen($0.key) }
+        var readings: [AXUIElement: WindowReading] = [:]
+        for window in visibleWindows {
+            readings[window.element] = try read(window)
+        }
+        updateMute(in: windows, readings: readings)
+        let elementsByWindow = visibleWindows.compactMap { readings[$0.element]?.elements }
         return elementsByWindow.isEmpty ? nil : elementsByWindow.flatMap(\.self)
     }
 
-    func soundTabTitle() throws -> String? {
+    private func updateMute(in windows: [Window], readings: [AXUIElement: WindowReading]) {
+        for (window, reading) in readings {
+            microphoneButtons[window] = reading.microphone?.button
+        }
+        var mutes: [Bool?] = []
+        for window in windows {
+            if let reading = readings[window.element] {
+                let hasCall = window.isMeet || reading.microphone != nil
+                if hasCall, !reading.hasLeftCall {
+                    mutes.append(reading.microphone?.isMuted)
+                }
+            } else if let button = microphoneButtons[window.element] {
+                mutes.append(try? isMuted(by: button))
+            } else if window.isMeet {
+                mutes.append(nil)
+            }
+        }
+        // The picture in picture window belongs to the call of a hidden tab, whose own button can be out of date.
+        let hasPicture = app == .chrome && windows.contains { !$0.isMeet && readings[$0.element]?.microphone != nil }
+        if !hasPicture {
+            mutes += hiddenMutes(besides: windows)
+        }
+        let hasLeftCall = readings.values.contains(where: \.hasLeftCall)
+        isMuted = ReadableApp.isMuted(in: mutes, before: hasLeftCall ? nil : isMuted)
+    }
+
+    private func hiddenMutes(besides windows: [Window]) -> [Bool] {
+        let listedElements = Set(windows.map(\.element))
+        let hiddenButtons = microphoneButtons.filter { !listedElements.contains($0.key) }.values
+        return hiddenButtons.compactMap { try? isMuted(by: $0) }
+    }
+
+    func readTabs() throws {
+        tabLabels = []
+        guard app == .chrome, isMuted == true else { return }
         tabStrips = tabStrips.filter { chromeWindows.contains($0.key) }
+        var labels: [String] = []
         for window in chromeWindows {
             for tab in try tabPlaces(in: window).elements {
                 try checkNotStopped()
                 let values = try tab.valuesIfPresent(of: [kAXDescriptionAttribute, kAXTitleAttribute]) ?? [:]
-                if let title = ChromeTab.soundTitle(label: Self.label(in: values)) { return title }
+                labels.append(Self.label(in: values))
             }
         }
-        return nil
+        tabLabels = labels
+        if !isMeetShown, ChromeTab.isMeetClosed(labels: labels) {
+            isMuted = nil
+            microphoneButtons = [:]
+        }
     }
 
     func closePageTrees() {
@@ -102,11 +150,10 @@ final class MeetWindows {
 
     private func callWindows() throws -> [Window] {
         meetCodes = []
-        chromeWindows = []
         var openWindows: [AXUIElement] = []
         var openCodes: Set<String> = []
         var callWindows: [Window] = []
-        for process in NSRunningApplication.runningApplications(withBundleIdentifier: Self.chromeID) {
+        for process in NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID) {
             try checkNotStopped()
             let app = AXUIElementCreateApplication(process.processIdentifier)
             let windows = try app.values(of: [kAXWindowsAttribute])[kAXWindowsAttribute] as? [AXUIElement] ?? []
@@ -125,24 +172,28 @@ final class MeetWindows {
                         element: window,
                         processID: process.processIdentifier,
                         frame: frame,
-                        isMain: values[kAXMainAttribute] as? Bool ?? false))
+                        isMain: values[kAXMainAttribute] as? Bool ?? false,
+                        isMeet: MeetPage.isMeet(url)))
             }
             if wasPageTreeOpen[app] != nil {
                 openWindows += windows
             }
         }
+        // Windows on another desktop are missing in the list of the app, but still answer.
+        openWindows += try chromeWindows.filter { try !openWindows.contains($0) && isOpen($0) }
         chromeWindows = openWindows
+        isMeetShown = callWindows.contains(where: \.isMeet)
         meetCodes = openCodes
         return callWindows
     }
 
-    private func isInCall(_ app: AXUIElement, url: URL?) throws -> Bool {
-        if MeetPage.isMeet(url) {
-            try openPageTree(of: app)
+    private func isInCall(_ process: AXUIElement, url: URL?) throws -> Bool {
+        if app == .teams || MeetPage.isMeet(url) {
+            try openPageTree(of: process)
             return true
         }
         // The picture in picture window of a call is a blank page.
-        return MeetPage.isBlank(url) && wasPageTreeOpen[app] != nil
+        return MeetPage.isBlank(url) && wasPageTreeOpen[process] != nil
     }
 
     private func openPageTree(of app: AXUIElement) throws {
@@ -156,41 +207,67 @@ final class MeetWindows {
         }
     }
 
-    private func read(_ window: AXUIElement) throws -> WindowReading {
-        if let page = pages[window], page.nextWalk > .now, let reading = try read(page) {
+    private func isOpen(_ window: AXUIElement) throws -> Bool {
+        try checkNotStopped()
+        return try window.valuesIfPresent(of: [kAXRoleAttribute]) != nil
+    }
+
+    private func read(_ window: Window) throws -> WindowReading {
+        if let page = pages[window.element], !isWalkDue(page), let reading = try read(page) {
             return reading
         }
-        pages[window] = nil
-        let webAreas = try webAreas(in: window)
+        pages[window.element] = nil
+        if app == .teams { return try readTeams(window.element) }
+        let webAreas = try webAreas(in: window.element)
         var walk = Walk()
         let elements = try webAreas.compactMap { try pageElement($0, walk: &walk) }
-        let microphone = try walk.microphone ?? microphone(below: walk.skippedElements)
-        guard !walk.tilePlaces.isEmpty else { return WindowReading(elements: nil, isMuted: microphone?.isMuted) }
-        pages[window] = Page(
+        let microphone = try walk.microphone ?? microphone(in: walk.skippedElements)
+        guard !walk.tilePlaces.isEmpty else {
+            let hasLeftCall = window.isMeet && MeetPage.hasLeftCall(elements, isMuted: microphone?.isMuted)
+            return WindowReading(elements: nil, microphone: microphone, hasLeftCall: hasLeftCall)
+        }
+        pages[window.element] = Page(
             tilePlaces: walk.tilePlaces, microphoneButton: microphone?.button, nextWalk: .now + Self.walkInterval)
-        return WindowReading(elements: elements, isMuted: microphone?.isMuted)
+        return WindowReading(elements: elements, microphone: microphone)
+    }
+
+    private func readTeams(_ window: AXUIElement) throws -> WindowReading {
+        let microphone = try microphone(in: [window])
+        pages[window] = Page(
+            tilePlaces: ElementPlaces(), microphoneButton: microphone?.button, nextWalk: .now + Self.walkInterval)
+        return WindowReading(elements: nil, microphone: microphone)
+    }
+
+    private func isWalkDue(_ page: Page) -> Bool {
+        if page.nextWalk <= .now { return true }
+        return app.isWalkDue(
+            hasButton: page.microphoneButton != nil, isMuted: isMuted, isButtonElsewhere: !microphoneButtons.isEmpty)
     }
 
     private func read(_ page: Page) throws -> WindowReading? {
-        let isMuted = try page.microphoneButton.flatMap(isMuted)
-        let isButtonGone = page.microphoneButton != nil && isMuted == nil
-        guard !isButtonGone, let tiles = try knownTiles(of: page) else { return nil }
-        return WindowReading(elements: tiles, isMuted: isMuted)
+        var microphone: Microphone?
+        if let button = page.microphoneButton {
+            guard let isMuted = try isMuted(by: button) else { return nil }
+            microphone = Microphone(button: button, isMuted: isMuted)
+        }
+        guard let tiles = try knownTiles(of: page) else { return nil }
+        return WindowReading(elements: tiles, microphone: microphone)
     }
 
     private func isMuted(by button: AXUIElement) throws -> Bool? {
         try checkNotStopped()
         let names = [kAXRoleAttribute, kAXDescriptionAttribute, kAXTitleAttribute]
-        return try button.valuesIfPresent(of: names).flatMap(Self.isMuted)
+        return try button.valuesIfPresent(of: names).flatMap(isMuted(in:))
     }
 
-    private func microphone(below elements: [AXUIElement]) throws -> Microphone? {
+    private func microphone(in elements: [AXUIElement]) throws -> Microphone? {
+        let names = [kAXRoleAttribute, kAXDescriptionAttribute, kAXTitleAttribute, kAXChildrenAttribute]
         for element in elements {
-            let children = try children(of: element) ?? []
-            for child in children {
-                if let isMuted = try isMuted(by: child) { return Microphone(button: child, isMuted: isMuted) }
-            }
-            if let microphone = try microphone(below: children) { return microphone }
+            try checkNotStopped()
+            guard let values = try element.valuesIfPresent(of: names) else { continue }
+            if let isMuted = isMuted(in: values) { return Microphone(button: element, isMuted: isMuted) }
+            let children = values[kAXChildrenAttribute] as? [AXUIElement] ?? []
+            if let microphone = try microphone(in: children) { return microphone }
         }
         return nil
     }
@@ -263,7 +340,7 @@ final class MeetWindows {
         guard let values = try element.valuesIfPresent(of: names) else { return nil }
         let role = values[kAXRoleAttribute] as? String ?? ""
         if role == Self.webAreaRole, !Self.isCallPage(values) { return nil }
-        if let isMuted = Self.isMuted(in: values) {
+        if let isMuted = isMuted(in: values) {
             walk.microphone = Microphone(button: element, isMuted: isMuted)
         }
 
@@ -289,9 +366,11 @@ final class MeetWindows {
             role: role, value: values[kAXValueAttribute] as? String, classes: classes, children: children)
     }
 
-    private static func isMuted(in values: [String: CFTypeRef]) -> Bool? {
-        guard values[kAXRoleAttribute] as? String == kAXButtonRole else { return nil }
-        return MeetPage.isMuted(microphoneLabel: label(in: values))
+    private func isMuted(in values: [String: CFTypeRef]) -> Bool? {
+        let role = values[kAXRoleAttribute] as? String
+        let isTeamsCheckBox = app == .teams && role == kAXCheckBoxRole
+        guard role == kAXButtonRole || isTeamsCheckBox else { return nil }
+        return app.isMuted(microphoneLabel: Self.label(in: values))
     }
 
     private static func label(in values: [String: CFTypeRef]) -> String {

@@ -98,20 +98,20 @@ final class MeetingRecorder: NSObject {
         let captures = MeetingCaptures(
             microphone: StreamCapture(source: .microphone(of: app), file: folder.meFile, startHostTime: startHostTime),
             others: StreamCapture(source: .app(app), file: folder.othersFile, startHostTime: startHostTime))
-        let isChrome = app == MeetingApp.matching(bundleID: MeetWindows.chromeID)
-        let speakerReader =
-            isChrome
-            ? SpeakerReader(recordingStart: info.start, folder: folder, setMuted: captures.microphone.setMuted) : nil
-        recording = Recording(info: info, folder: folder, captures: captures, speakerReader: speakerReader)
+        let callReader = ReadableApp(app).map { app in
+            CallReader(
+                app: app, recordingStart: info.start, folder: folder, setMuted: captures.microphone.setMuted)
+        }
+        recording = Recording(info: info, folder: folder, captures: captures, callReader: callReader)
         onStart()
         captures.start()
-        speakerReader?.start()
+        callReader?.start()
     }
 
     private func stopRecording() {
         guard let stopped = recording else { return }
         recording = nil
-        stopped.speakerReader?.stop()
+        stopped.callReader?.stop()
         onStop(stopped)
     }
 }

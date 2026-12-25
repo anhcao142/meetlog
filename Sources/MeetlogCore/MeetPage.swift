@@ -10,7 +10,6 @@ public enum MeetPage {
     static let meterClasses: Set<String> = ["DYfzY", "cYKTje"]
     static let soundClasses: Set<String> = ["HX2H7", "OgVli", "wEsLMd", "Oaajhc"]
     static let ownRowText = "(You)"
-    private static let microphoneLabels = ["Turn on microphone": true, "Turn off microphone": false]
 
     public static func isMeet(_ url: URL?) -> Bool {
         url?.host() == host
@@ -26,12 +25,9 @@ public enum MeetPage {
         return Set(text.matches(of: link).map { $0.1.lowercased() })
     }
 
-    public static func isMuted(microphoneLabel label: String) -> Bool? {
-        microphoneLabels.first { label == $0.key || label.hasPrefix("\($0.key) (") }?.value
-    }
-
-    public static func isMuted(in windows: [Bool], before wasMuted: Bool?) -> Bool? {
-        windows.isEmpty ? wasMuted : windows.allSatisfy(\.self)
+    public static func hasLeftCall(_ pages: [PageElement], isMuted: Bool?) -> Bool {
+        guard isMuted == nil, !pages.isEmpty else { return false }
+        return pages.allSatisfy(\.tiles.isEmpty)
     }
 
     public static func isBlank(_ url: URL?) -> Bool {

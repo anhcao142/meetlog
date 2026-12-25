@@ -22,4 +22,14 @@ import Testing
     func titleOfATabWithSound(label: String, title: String?) {
         #expect(ChromeTab.soundTitle(label: label) == title)
     }
+
+    @Test(arguments: [
+        (["Some video - YouTube - Audio playing", "Meeting notes"], true),
+        (["Some video - YouTube", "Meet - abc-defg-hij - Microphone recording"], false),
+        (["Meet - abc-defg-hij"], false),
+        ([], false),
+    ])
+    func meetIsClosedWhenNoTabHasIt(labels: [String], isClosed: Bool) {
+        #expect(ChromeTab.isMeetClosed(labels: labels) == isClosed)
+    }
 }

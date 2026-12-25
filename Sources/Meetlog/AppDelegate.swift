@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         notifier.removeRecording()
         MeetingCaptures.finishBeforeQuit(recorder.recording?.captures)
-        SpeakerReader.finishBeforeQuit(recorder.recording?.speakerReader)
+        CallReader.finishBeforeQuit(recorder.recording?.callReader)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

@@ -115,39 +115,14 @@ import Testing
         #expect(MeetPage.code(in: URL(string: url)) == code)
     }
 
-    @Test(arguments: [
-        ("Turn off microphone", false),
-        ("Turn on microphone", true),
-        ("Turn off microphone (\u{2318} + d)", false),
-        ("Turn on microphone (ctrl + d)", true),
-        ("Turn on microphone and camera", nil),
-        ("Turn on microphone(", nil),
-        ("Turn off camera", nil),
-        ("Mute Anna's microphone", nil),
-        ("Mute Turn on microphone's microphone", nil),
-        ("Mute (m)", nil),
-        ("Unmute", nil),
-        ("", nil),
-    ])
-    func readsTheMicrophoneLabel(label: String, isMuted: Bool?) {
-        #expect(MeetPage.isMuted(microphoneLabel: label) == isMuted)
-    }
-
-    @Test(arguments: [
-        ([true], true),
-        ([false], false),
-        ([true, true], true),
-        ([true, false], false),
-        ([false, true], false),
-    ])
-    func isMutedOnlyWhenEveryWindowSaysSo(windows: [Bool], isMuted: Bool) {
-        #expect(MeetPage.isMuted(in: windows, before: true) == isMuted)
-        #expect(MeetPage.isMuted(in: windows, before: false) == isMuted)
-    }
-
-    @Test(arguments: [true, false])
-    func keepsTheMuteWhileNoWindowShowsIt(wasMuted: Bool) {
-        #expect(MeetPage.isMuted(in: [], before: wasMuted) == wasMuted)
+    @Test func pageWithoutTilesAndButtonHasLeftTheCall() {
+        let leftPage = group([], [text("You left the meeting")])
+        #expect(MeetPage.hasLeftCall([leftPage], isMuted: nil))
+        #expect(!MeetPage.hasLeftCall([leftPage], isMuted: true))
+        #expect(!MeetPage.hasLeftCall([leftPage], isMuted: false))
+        #expect(!MeetPage.hasLeftCall([group([], [tile("Anna")])], isMuted: nil))
+        #expect(!MeetPage.hasLeftCall([leftPage, group([], [tile("Anna")])], isMuted: nil))
+        #expect(!MeetPage.hasLeftCall([], isMuted: nil))
     }
 
     @Test func recognizesTheBlankPage() {

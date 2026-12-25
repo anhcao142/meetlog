@@ -25,10 +25,10 @@ name of the meeting.
 
 To end a recording early, choose **Stop Recording** in the menu. The same call is not recorded again.
 
-If you mute yourself in a Google Meet call in Chrome, what you say is not recorded, except for up to about
-half a second after you press the button. This works with Google Meet in English and needs the optional
-permission under Permissions. In other apps, what you say while muted may still be recorded as "Me", because
-some apps keep the microphone open.
+If you mute yourself in Google Meet in Chrome or in Microsoft Teams, what you say is not recorded, except for
+up to about half a second after you press the button. This works when the app is in English and needs the
+optional permission under Permissions. In other apps, what you say while muted may still be recorded as "Me",
+because some apps keep the microphone open.
 
 If another Chrome tab plays sound while you are muted in Google Meet, such as a video, the transcript has a
 note in place of that sound. What people in the meeting say at that moment is left out too, unless the Meet
@@ -111,11 +111,12 @@ Right after the calendar, macOS also asks if Meetlog may send notifications. Thi
 you when it starts to record and when something is wrong. macOS hides the banners in a Focus mode. System
 Settings > Notifications also has a setting to hide them while you mirror or share the display.
 
-One more permission is optional, and Meetlog never asks for it. It is only for Google Meet calls in Chrome:
-for the names, to find the calendar event by the link of the call, to stop recording you while you are
-muted, and to leave out the sound of other tabs. In System Settings > Privacy & Security > System & App
-Protection Override, add Meetlog with the + button. Choosing only Google Chrome is enough. Meetlog reads
-only Meet pages and the names of the tabs.
+One more permission is optional, and Meetlog never asks for it. In Google Meet calls in Chrome, it is for the
+names, to find the calendar event by the link of the call, to stop recording you while you are muted, and to
+leave out the sound of other tabs. In Microsoft Teams, it is only to stop recording you while you are muted.
+In System Settings > Privacy & Security > System & App Protection Override, add Meetlog with the + button.
+Choosing only Google Chrome and Microsoft Teams is enough. In Chrome, Meetlog reads only Meet pages and the
+names of the tabs. In Teams, it looks only for the microphone button.
 
 ## Build and install
 

@@ -5,26 +5,32 @@ import MeetlogSpeech
 import Synchronization
 import os
 
-final class SpeakerReader: @unchecked Sendable {
+final class CallReader: @unchecked Sendable {
     private static let searchInterval: TimeInterval = 2
     private static let readInterval: TimeInterval = 0.5
     private static let timerLeeway = DispatchTimeInterval.milliseconds(100)
     private static let messagingTimeout: Float = 0.5
     private static let quitLimit: TimeInterval = 1
 
-    // Shared, so that a new recording looks at Chrome only after the last one put its setting back.
+    // Shared, so that a new recording looks at the app only after the last one put its setting back.
     private static let queue = DispatchQueue(
         label: "io.github.anhcao142.meetlog.speakers", qos: .utility, autoreleaseFrequency: .workItem)
 
+    private let app: ReadableApp
     private let recordingStart: Date
     private let file: Mutex<SpeakerFile?>
     private let setMuted: @Sendable (Bool) -> Void
-    private lazy var windows = MeetWindows { [unowned self] in isStopped }
+    private lazy var windows = CallWindows(of: app) { [unowned self] in isStopped }
     private var ownNames: Set<String> = [NSFullUserName()]
-    private var isMuted: Bool?
     private var timer: (any DispatchSourceTimer)?
 
-    init(recordingStart: Date, folder: RecordingFolder, setMuted: @escaping @Sendable (Bool) -> Void) {
+    init(
+        app: ReadableApp,
+        recordingStart: Date,
+        folder: RecordingFolder,
+        setMuted: @escaping @Sendable (Bool) -> Void
+    ) {
+        self.app = app
         self.recordingStart = recordingStart
         file = Mutex(SpeakerFile(folder: folder))
         self.setMuted = setMuted
@@ -40,12 +46,12 @@ final class SpeakerReader: @unchecked Sendable {
         Self.queue.async { self.end() }
     }
 
-    static func finishBeforeQuit(_ reader: SpeakerReader?) {
+    static func finishBeforeQuit(_ reader: CallReader?) {
         reader?.stop()
         let lastTurn = DispatchWorkItem {}
         queue.async(execute: lastTurn)
         if lastTurn.wait(timeout: .now() + quitLimit) == .timedOut {
-            logger.error("Chrome did not answer before the app quit")
+            logger.error("The meeting app did not answer before the app quit")
         }
     }
 
@@ -73,22 +79,23 @@ final class SpeakerReader: @unchecked Sendable {
     private func read() {
         guard !isStopped else { return }
         let time = Date().timeIntervalSince(recordingStart)
-        let wasSearching = !windows.hasFoundMeet
+        let wasSearching = !windows.hasFoundCall
         let people = readPeople()
-        guard windows.hasFoundMeet else { return }
-        isMuted = MeetPage.isMuted(in: windows.mutedWindows, before: isMuted)
-        setMuted(isMuted ?? false)
+        guard windows.hasFoundCall else { return }
+        try? windows.readTabs()
+        setMuted(windows.isMuted ?? false)
         if wasSearching {
             timer?.schedule(
                 deadline: .now() + Self.readInterval, repeating: Self.readInterval, leeway: Self.timerLeeway)
         }
+        guard app == .chrome else { return }
         do {
             let reading = SpeakerReading(
                 time: time,
                 people: people,
                 meetCode: windows.meetCode,
-                isMuted: isMuted,
-                soundTabTitle: isMuted == true ? try? windows.soundTabTitle() : nil)
+                isMuted: windows.isMuted,
+                soundTabTitle: windows.tabLabels.lazy.compactMap(ChromeTab.soundTitle).first)
             try file.withLock { try $0?.add(reading) }
         } catch {
             logger.error("Speaker names were not stored: \(error, privacy: .public)")
