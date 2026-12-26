@@ -79,6 +79,11 @@ final class CallReader: @unchecked Sendable {
     private func read() {
         guard !isStopped else { return }
         let time = Date().timeIntervalSince(recordingStart)
+        if app == .slack {
+            let workspace = try? SlackWindows.workspace()
+            store(SpeakerReading(time: time, people: nil, meetCode: nil, workspace: workspace))
+            return
+        }
         let wasSearching = !windows.hasFoundCall
         let people = readPeople()
         guard windows.hasFoundCall else { return }
@@ -89,13 +94,17 @@ final class CallReader: @unchecked Sendable {
                 deadline: .now() + Self.readInterval, repeating: Self.readInterval, leeway: Self.timerLeeway)
         }
         guard app == .chrome else { return }
-        do {
-            let reading = SpeakerReading(
+        store(
+            SpeakerReading(
                 time: time,
                 people: people,
                 meetCode: windows.meetCode,
                 isMuted: windows.isMuted,
-                soundTabTitle: windows.tabLabels.lazy.compactMap(ChromeTab.soundTitle).first)
+                soundTabTitle: windows.tabLabels.lazy.compactMap(ChromeTab.soundTitle).first))
+    }
+
+    private func store(_ reading: SpeakerReading) {
+        do {
             try file.withLock { try $0?.add(reading) }
         } catch {
             logger.error("Speaker names were not stored: \(error, privacy: .public)")

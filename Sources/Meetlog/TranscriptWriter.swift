@@ -82,8 +82,10 @@ final class TranscriptWriter {
                 var folder = transcriptsURL
                 var title = event?.title
                 if let companies = await companies() {
-                    folder.append(path: companies.folderName(for: info, event: event), directoryHint: .isDirectory)
-                    title = event.flatMap { companies.title(for: info, event: $0) }
+                    let workspace = SpeakerReading.workspace(in: readings)
+                    let folderName = companies.folderName(for: info, event: event, workspace: workspace)
+                    folder.append(path: folderName, directoryHint: .isDirectory)
+                    title = event.flatMap { companies.title(for: info, event: $0, workspace: workspace) }
                 }
                 _ = try TranscriptStore.save(
                     editedSegments, info: info, title: title, in: folder, timeZone: .current)

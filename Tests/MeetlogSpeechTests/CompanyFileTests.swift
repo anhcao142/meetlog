@@ -14,7 +14,7 @@ struct CompanyFileTests {
 
                 let companies = try CompanyFile.companies(in: folder)
 
-                #expect(companies?.folderName(for: sampleInfo, event: nil) == name)
+                #expect(companies?.folderName(for: sampleInfo, event: nil, workspace: nil) == name)
             }
         }
     }

@@ -1,9 +1,12 @@
+import Foundation
+
 public struct CompanyList: Decodable, Sendable {
     private static let unsortedFolderName = "Unsorted"
 
     private let companies: [Company]
 
-    public func folderName(for info: RecordingInfo, event: CalendarEvent?) -> String {
+    public func folderName(for info: RecordingInfo, event: CalendarEvent?, workspace: String?) -> String {
+        if let workspaceCompany = company(ofWorkspace: workspace) { return workspaceCompany.folderName }
         let eventCompany = event.flatMap { company(for: $0.emailDomains) }
         let appCompany = company(for: info)
         let isMeeting = event?.isMeeting(in: info.appName) ?? false
@@ -11,10 +14,16 @@ public struct CompanyList: Decodable, Sendable {
         return evidence.compactMap(\.self).first?.folderName ?? Self.unsortedFolderName
     }
 
-    public func title(for info: RecordingInfo, event: CalendarEvent) -> String? {
-        guard !event.isMeeting(in: info.appName), let appCompany = company(for: info) else { return event.title }
+    public func title(for info: RecordingInfo, event: CalendarEvent, workspace: String?) -> String? {
         guard let eventCompany = company(for: event.emailDomains) else { return event.title }
-        return eventCompany.folderName == appCompany.folderName ? event.title : nil
+        let appCompany = event.isMeeting(in: info.appName) ? nil : company(for: info)
+        guard let recordingCompany = company(ofWorkspace: workspace) ?? appCompany else { return event.title }
+        return eventCompany.folderName == recordingCompany.folderName ? event.title : nil
+    }
+
+    private func company(ofWorkspace workspace: String?) -> Company? {
+        guard let workspace else { return nil }
+        return companies.first { $0.owns(workspace: workspace) }
     }
 
     private func company(for info: RecordingInfo) -> Company? {
@@ -33,11 +42,13 @@ private struct Company: Decodable {
     let folderName: String
     let apps: [String]
     private let emailDomains: [String]
+    private let slackWorkspaces: [String]
 
     private enum CodingKeys: String, CodingKey {
         case folderName = "folder"
         case emailDomains
         case apps
+        case slackWorkspaces
     }
 
     init(from decoder: any Decoder) throws {
@@ -50,10 +61,20 @@ private struct Company: Decodable {
         apps = try container.decodeIfPresent([String].self, forKey: .apps) ?? []
         let domains = try container.decodeIfPresent([String].self, forKey: .emailDomains) ?? []
         emailDomains = domains.map { $0.lowercased() }
+        let workspaces = try container.decodeIfPresent([String].self, forKey: .slackWorkspaces) ?? []
+        slackWorkspaces = workspaces.map(Self.comparable)
     }
 
     func owns(emailDomain: String) -> Bool {
         let domain = emailDomain.lowercased()
         return emailDomains.contains { domain == $0 || domain.hasSuffix("." + $0) }
+    }
+
+    func owns(workspace: String) -> Bool {
+        slackWorkspaces.contains(Self.comparable(workspace))
+    }
+
+    private static func comparable(_ workspace: String) -> String {
+        workspace.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 }

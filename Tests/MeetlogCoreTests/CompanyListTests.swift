@@ -25,9 +25,11 @@ import Testing
             hasOtherPeople: hasOtherPeople, emailDomains: emailDomains)
     }
 
-    private func folderName(_ json: String, appName: String = "Zoom", event: CalendarEvent?) throws -> String {
+    private func folderName(
+        _ json: String, appName: String = "Zoom", event: CalendarEvent?, workspace: String? = nil
+    ) throws -> String {
         let info = RecordingInfo(appName: appName, start: Self.start)
-        return try companies(json).folderName(for: info, event: event)
+        return try companies(json).folderName(for: info, event: event, workspace: workspace)
     }
 
     @Test(arguments: [
@@ -90,7 +92,54 @@ import Testing
     ) throws {
         let info = RecordingInfo(appName: appName, start: Self.start)
         let event = event(hasOtherPeople: hasOtherPeople, emailDomains: [domain])
-        #expect(try companies(example).title(for: info, event: event) == title)
+        #expect(try companies(example).title(for: info, event: event, workspace: nil) == title)
+    }
+
+    private let slackExample = """
+        {
+          "companies": [
+            { "folder": "Acme", "emailDomains": ["acme.com"], "slackWorkspaces": [" Acme Team ", "Acme Labs"] },
+            { "folder": "Example", "emailDomains": ["example.com"], "apps": ["Slack"] }
+          ]
+        }
+        """
+
+    @Test(arguments: [
+        ("Acme Team", "Acme"),
+        ("Acme Labs", "Acme"),
+        (" ACME team ", "Acme"),
+        ("Acme", "Example"),
+        ("Other Team", "Example"),
+        (nil, "Example"),
+    ])
+    func workspaceOfACompanyWinsOverMeetingAndApp(workspace: String?, folder: String) throws {
+        let meeting = event(hasOtherPeople: true, emailDomains: ["example.com"])
+        for event in [meeting, nil] {
+            #expect(try folderName(slackExample, appName: "Slack", event: event, workspace: workspace) == folder)
+        }
+    }
+
+    @Test func unlistedWorkspaceIsUnsorted() throws {
+        #expect(try folderName(example, appName: "Slack", event: nil, workspace: "Other Team") == "Unsorted")
+    }
+
+    @Test(arguments: [
+        ("Acme Team", "example.com", true, nil),
+        ("Acme Team", "example.com", false, nil),
+        ("Acme Team", "acme.com", true, "Planning"),
+        ("Acme Team", "acme.com", false, "Planning"),
+        ("Acme Team", "gmail.com", true, "Planning"),
+        ("Acme Team", "gmail.com", false, "Planning"),
+        ("Other Team", "acme.com", true, "Planning"),
+        ("Other Team", "acme.com", false, nil),
+        ("Other Team", "example.com", false, "Planning"),
+    ])
+    func eventOfAnotherCompanyThanTheWorkspaceGivesNoTitle(
+        workspace: String, domain: String, hasOtherPeople: Bool, title: String?
+    ) throws {
+        let info = RecordingInfo(appName: "Slack", start: Self.start)
+        let event = event(hasOtherPeople: hasOtherPeople, emailDomains: [domain])
+        #expect(try companies(slackExample).title(for: info, event: event, workspace: workspace) == title)
     }
 
     @Test func appDecidesWhenTheEventFitsNoCompany() throws {
@@ -137,6 +186,7 @@ import Testing
         "{}",
         #"{ "companies": [{ "emailDomains": ["acme.com"] }] }"#,
         #"{ "companies": [{ "folder": "Acme", "emailDomains": "acme.com" }] }"#,
+        #"{ "companies": [{ "folder": "Acme", "slackWorkspaces": "Acme Team" }] }"#,
         #"{ "companies": [{ "folder": "" }] }"#,
         #"{ "companies": [{ "folder": "Acme" }, { "folder": ".." }] }"#,
     ])

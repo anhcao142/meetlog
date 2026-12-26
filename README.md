@@ -57,18 +57,20 @@ To get one folder per company, create the file `companies.json` in the `Meetlog`
 ```json
 {
   "companies": [
-    { "folder": "Acme", "emailDomains": ["acme.com", "acme.io"] },
+    { "folder": "Acme", "emailDomains": ["acme.com", "acme.io"], "slackWorkspaces": ["Acme Team"] },
     { "folder": "Example", "emailDomains": ["example.com"], "apps": ["Microsoft Teams"] }
   ]
 }
 ```
 
-The calendar event of the meeting decides first, by the email domain of its calendar account, then of your
-address in the invitation, then of its organizer. The app comes next, but it comes before an event with no meeting link and no other people, such as
+In a Slack call, the workspace decides first, if a company lists it. Then comes the calendar event of the
+meeting, by the email domain of its calendar account, then of your address in the invitation, then of its
+organizer. The app comes next, but it comes before an event with no meeting link and no other people, such as
 focus time. A transcript that fits no company goes to the `Unsorted` folder.
 
-`emailDomains` and `apps` are optional. `apps` accepts `Microsoft Teams`, `Zoom`, `Slack`, `Google Chrome`,
-`Arc` and `Firefox`.
+`emailDomains`, `apps` and `slackWorkspaces` are optional. `apps` accepts `Microsoft Teams`, `Zoom`, `Slack`,
+`Google Chrome`, `Arc` and `Firefox`. `slackWorkspaces` takes the names of workspaces as the title of the Slack
+window shows them, and needs the optional permission under Permissions.
 
 Without the file, transcripts go straight into the `Meetlog` folder. Meetlog reads the file for every new
 transcript, never changes it, and does not move older transcripts.
@@ -101,7 +103,8 @@ macOS asks for three permissions:
 1. **Microphone**, when Meetlog opens for the first time.
 2. **Calendar**, right after the microphone. Meetlog uses it only to name the transcripts, to
    find their company and to show the name of a meeting in a notification, and never changes your calendar. If
-   you refuse, transcripts have the name of the app, and only the app can tell the company.
+   you refuse, transcripts have the name of the app, and only the app or the Slack workspace can tell the
+   company.
 3. **System audio recording**, when the first meeting starts. Meetlog uses it only for the sound of the
    meeting app.
 
@@ -114,9 +117,12 @@ Settings > Notifications also has a setting to hide them while you mirror or sha
 One more permission is optional, and Meetlog never asks for it. In Google Meet calls in Chrome, it is for the
 names, to find the calendar event by the link of the call, to stop recording you while you are muted, and to
 leave out the sound of other tabs. In Microsoft Teams, it is only to stop recording you while you are muted.
+In Slack, it is only to find the workspace of a call.
+
 In System Settings > Privacy & Security > System & App Protection Override, add Meetlog with the + button.
-Choosing only Google Chrome and Microsoft Teams is enough. In Chrome, Meetlog reads only Meet pages and the
-names of the tabs. In Teams, it looks only for the microphone button.
+Choosing only Google Chrome, Microsoft Teams and Slack is enough. Without Slack, `slackWorkspaces` has no effect.
+In Chrome, Meetlog reads only Meet pages and the names of the tabs. In Teams, it looks only for the microphone
+button. In Slack, it reads only the titles of the windows, to find the workspace.
 
 ## Build and install
 

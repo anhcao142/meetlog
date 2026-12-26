@@ -93,6 +93,7 @@ import Testing
         let readings = [
             SpeakerReading(time: 1.25, people: people, meetCode: "abc-defg-hij"),
             SpeakerReading(time: 2, people: nil, meetCode: nil),
+            SpeakerReading(time: 4, people: nil, meetCode: nil, workspace: "Example Team"),
         ]
         for reading in readings {
             let data = try JSONEncoder().encode(reading)
@@ -124,5 +125,19 @@ import Testing
         #expect(meetCode([]) == nil)
         #expect(meetCode([(0, nil), (1.5, nil)]) == nil)
         #expect(meetCode([(0, nil), (1.5, "abc-defg-hij")]) == "abc-defg-hij")
+    }
+
+    private func workspace(_ workspaces: [String?]) -> String? {
+        SpeakerReading.workspace(
+            in: workspaces.enumerated().map { index, workspace in
+                SpeakerReading(time: TimeInterval(index * 2), people: nil, meetCode: nil, workspace: workspace)
+            })
+    }
+
+    @Test func callHasTheWorkspaceWithTheMostTime() {
+        #expect(workspace(["Example Team", "Acme", nil, nil, nil, "Acme"]) == "Acme")
+        #expect(workspace([nil, "Example Team"]) == "Example Team")
+        #expect(workspace([nil, nil]) == nil)
+        #expect(workspace([]) == nil)
     }
 }

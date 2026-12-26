@@ -2,11 +2,12 @@ import MeetlogCore
 import Testing
 
 @Suite struct ReadableAppTests {
-    @Test func readsChromeAndTeamsOnly() {
+    @Test func readsChromeTeamsAndSlackOnly() {
         let readableNames = MeetingApp.all.filter { ReadableApp($0) != nil }.map(\.name)
-        #expect(readableNames == ["Microsoft Teams", "Google Chrome"])
+        #expect(readableNames == ["Microsoft Teams", "Slack", "Google Chrome"])
         #expect(MeetingApp.matching(bundleID: "com.google.Chrome").flatMap(ReadableApp.init) == .chrome)
         #expect(MeetingApp.matching(bundleID: "com.microsoft.teams2").flatMap(ReadableApp.init) == .teams)
+        #expect(MeetingApp.matching(bundleID: "com.tinyspeck.slackmacgap").flatMap(ReadableApp.init) == .slack)
     }
 
     @Test(arguments: [

@@ -93,6 +93,23 @@ struct SpeakerFileTests {
         }
     }
 
+    @Test func writesAChangedWorkspaceAtOnce() async throws {
+        try await withFolder { folder in
+            var file = SpeakerFile(folder: folder)
+            let changes = [
+                SpeakerReading(time: 0, people: nil, meetCode: nil, workspace: "Example Team"),
+                SpeakerReading(time: 0.5, people: nil, meetCode: nil, workspace: "Acme"),
+                unknown(1),
+            ]
+
+            for reading in changes {
+                try file.add(reading)
+            }
+
+            #expect(try SpeakerFile.readings(in: folder) == changes)
+        }
+    }
+
     @Test func linesWithoutCodeAreRead() async throws {
         try await withFolder { folder in
             let lines = """
@@ -109,6 +126,7 @@ struct SpeakerFileTests {
             #expect(readings.map(\.meetCode) == [nil, nil])
             #expect(readings.map(\.isMuted) == [nil, nil])
             #expect(readings.map(\.soundTabTitle) == [nil, nil])
+            #expect(readings.map(\.workspace) == [nil, nil])
         }
     }
 

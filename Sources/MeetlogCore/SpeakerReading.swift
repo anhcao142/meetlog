@@ -8,26 +8,39 @@ public struct SpeakerReading: Codable, Sendable, Equatable {
     public let meetCode: String?
     public let isMuted: Bool?
     public let soundTabTitle: String?
+    public let workspace: String?
 
     public init(
         time: TimeInterval,
         people: CallPeople?,
         meetCode: String?,
         isMuted: Bool? = nil,
-        soundTabTitle: String? = nil
+        soundTabTitle: String? = nil,
+        workspace: String? = nil
     ) {
         self.time = time
         self.people = people
         self.meetCode = meetCode
         self.isMuted = isMuted
         self.soundTabTitle = soundTabTitle
+        self.workspace = workspace
     }
 
     public static func meetCode(in readings: [SpeakerReading]) -> String? {
+        longestHeld(\.meetCode, in: readings)
+    }
+
+    public static func workspace(in readings: [SpeakerReading]) -> String? {
+        longestHeld(\.workspace, in: readings)
+    }
+
+    private static func longestHeld(
+        _ value: (SpeakerReading) -> String?, in readings: [SpeakerReading]
+    ) -> String? {
         var durations: [String: TimeInterval] = [:]
         for (index, reading) in readings.enumerated() {
-            guard let meetCode = reading.meetCode else { continue }
-            durations[meetCode, default: 0] += holdTime(at: index, in: readings)
+            guard let value = value(reading) else { continue }
+            durations[value, default: 0] += holdTime(at: index, in: readings)
         }
         return durations.max { ($0.value, $0.key) < ($1.value, $1.key) }?.key
     }

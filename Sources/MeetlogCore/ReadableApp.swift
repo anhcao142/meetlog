@@ -1,6 +1,7 @@
 public enum ReadableApp: String, CaseIterable, Sendable {
     case chrome = "com.google.Chrome"
     case teams = "com.microsoft.teams2"
+    case slack = "com.tinyspeck.slackmacgap"
 
     public init?(_ app: MeetingApp) {
         guard let match = Self.allCases.first(where: { MeetingApp.matching(bundleID: $0.bundleID) == app }) else {
@@ -36,6 +37,7 @@ public enum ReadableApp: String, CaseIterable, Sendable {
         switch self {
         case .chrome: ["Turn on microphone": true, "Turn off microphone": false]
         case .teams: ["Unmute mic": true, "Mute mic": false]
+        case .slack: [:]
         }
     }
 }

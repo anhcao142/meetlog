@@ -39,6 +39,7 @@ public struct SpeakerFile: Sendable {
             || lastReading.meetCode != reading.meetCode
             || lastReading.isMuted != reading.isMuted
             || lastReading.soundTabTitle != reading.soundTabTitle
+            || lastReading.workspace != reading.workspace
         return isChanged || reading.time - lastReading.time >= Self.repeatInterval
     }
 }
