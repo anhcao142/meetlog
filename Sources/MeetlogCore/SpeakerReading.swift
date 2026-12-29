@@ -107,6 +107,13 @@ public struct CallPeople: Codable, Sendable, Equatable {
         activeSpeaker = Self.activeSpeaker(in: tiles, tilesWithSound: tilesWithSound, isOwn: isOwn)
     }
 
+    init(otherNames: Set<String>) {
+        ownNames = []
+        self.otherNames = otherNames
+        activeSpeaker = nil
+        hasMeterSound = nil
+    }
+
     private static func activeSpeaker(
         in tiles: [MeetTile], tilesWithSound: [MeetTile], isOwn: (MeetTile) -> Bool
     ) -> ActiveSpeaker? {

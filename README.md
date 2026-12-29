@@ -46,6 +46,10 @@ recorded.
 - In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
   allow it under Permissions. The lines say "Others" when Meetlog is not sure. In a call with several other
   people, that includes the time when the Meet tab is hidden behind another tab or its window is covered.
+- In a Slack call with one other person, the lines of that person have their name too, if you allow it under
+  Permissions. This works only when the direct message with that person was open in Slack at some time during the
+  call, and the lines before that moment say "Others". If a third person joins such a call, their lines have the
+  same name.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
 - Headphones give cleaner "Me" lines. With speakers, the microphone also hears the other people.
@@ -117,12 +121,13 @@ Settings > Notifications also has a setting to hide them while you mirror or sha
 One more permission is optional, and Meetlog never asks for it. In Google Meet calls in Chrome, it is for the
 names, to find the calendar event by the link of the call, to stop recording you while you are muted, and to
 leave out the sound of other tabs. In Microsoft Teams, it is only to stop recording you while you are muted.
-In Slack, it is only to find the workspace of a call.
+In Slack, it is only to find the workspace of a call and the name of the other person.
 
 In System Settings > Privacy & Security > System & App Protection Override, add Meetlog with the + button.
-Choosing only Google Chrome, Microsoft Teams and Slack is enough. Without Slack, `slackWorkspaces` has no effect.
+Choosing only Google Chrome, Microsoft Teams and Slack is enough. Without Slack, `slackWorkspaces` has no effect,
+and nobody in a Slack call has a name.
 In Chrome, Meetlog reads only Meet pages and the names of the tabs. In Teams, it looks only for the microphone
-button. In Slack, it reads only the titles of the windows, to find the workspace.
+button. In Slack, it reads only the titles of the windows.
 
 ## Build and install
 

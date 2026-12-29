@@ -21,6 +21,7 @@ final class CallReader: @unchecked Sendable {
     private let file: Mutex<SpeakerFile?>
     private let setMuted: @Sendable (Bool) -> Void
     private lazy var windows = CallWindows(of: app) { [unowned self] in isStopped }
+    private var slackCall = SlackCall()
     private var ownNames: Set<String> = [NSFullUserName()]
     private var timer: (any DispatchSourceTimer)?
 
@@ -80,8 +81,8 @@ final class CallReader: @unchecked Sendable {
         guard !isStopped else { return }
         let time = Date().timeIntervalSince(recordingStart)
         if app == .slack {
-            let workspace = try? SlackWindows.workspace()
-            store(SpeakerReading(time: time, people: nil, meetCode: nil, workspace: workspace))
+            let titles = (try? SlackWindows.titles()) ?? []
+            store(slackCall.reading(of: titles, at: time))
             return
         }
         let wasSearching = !windows.hasFoundCall
