@@ -39,8 +39,22 @@ import Testing
         #expect(Transcript.withoutEcho([voice, atLimit, belowLimit]) == [voice, belowLimit])
     }
 
-    @Test func keepsEchoUnderThreeWords() {
-        let segments = [others(0, 2, "sounds good"), me(0, 2, "sounds good")]
+    @Test func dropsShortEchoWithTheSameWords() {
+        let voices = [others(0, 1, "Sounds good."), others(1, 2, "Okay?")]
+        let echoes = [me(0.2, 1.2, "sounds good"), me(1.1, 2.1, "Okay.")]
+        #expect(Transcript.withoutEcho(voices + echoes) == voices)
+    }
+
+    @Test(arguments: [
+        "Yes.", "Good.", "Okay, sounds.", "...",
+    ])
+    func keepsShortReplyWithOtherWords(text: String) {
+        let segments = [others(0, 1, "Sounds good."), others(1, 2, "Okay, let me see."), me(1, 2, text)]
+        #expect(Transcript.withoutEcho(segments) == segments)
+    }
+
+    @Test func keepsShortReplyMoreThanTwoSecondsAway() {
+        let segments = [me(0, 1, "Okay."), others(3, 4, "Okay."), me(6, 7, "Okay.")]
         #expect(Transcript.withoutEcho(segments) == segments)
     }
 

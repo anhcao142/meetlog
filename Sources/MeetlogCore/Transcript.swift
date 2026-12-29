@@ -1,7 +1,7 @@
 import Foundation
 
 public enum Transcript {
-    private static let echoWordMinimum = 3
+    private static let partialEchoWordMinimum = 3
     private static let echoPercent = 70
     private static let echoMargin: TimeInterval = 2
     private static let titleByteLimit = 200
@@ -23,14 +23,14 @@ public enum Transcript {
                 windowStart += 1
             }
 
-            var nearbyWords: [String] = []
+            var nearby: [[String]] = []
             for position in windowStart..<others.count {
                 if others[position].start >= latest { break }
                 if others[position].end > earliest {
-                    nearbyWords += othersWords[position]
+                    nearby.append(othersWords[position])
                 }
             }
-            if isEcho(words(in: segment.text), of: nearbyWords) {
+            if isEcho(words(in: segment.text), of: nearby) {
                 echoIndices.insert(index)
             }
         }
@@ -97,9 +97,10 @@ public enum Transcript {
         return name.trimmingCharacters(in: .whitespaces)
     }
 
-    private static func isEcho(_ spoken: [String], of heard: [String]) -> Bool {
-        if spoken.count < echoWordMinimum { return false }
-        return commonWordCount(spoken, heard) * 100 >= spoken.count * echoPercent
+    private static func isEcho(_ spoken: [String], of heard: [[String]]) -> Bool {
+        if spoken.isEmpty { return false }
+        if spoken.count < partialEchoWordMinimum { return heard.contains(spoken) }
+        return commonWordCount(spoken, heard.flatMap(\.self)) * 100 >= spoken.count * echoPercent
     }
 
     private static func commonWordCount(_ first: [String], _ second: [String]) -> Int {

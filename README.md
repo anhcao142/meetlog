@@ -54,6 +54,8 @@ recorded.
 - The text is written after the meeting. To read it during the meeting, choose **Show Live Transcript**.
 - If you quit Meetlog during a meeting, it writes the transcript the next time it opens.
 - Headphones give cleaner "Me" lines. With speakers, the microphone also hears the other people.
+  Meetlog leaves out a "Me" line that repeats what the others said at the same time, so a short "Okay" of yours
+  can be missing when someone else says it too.
 
 ### Companies
 
