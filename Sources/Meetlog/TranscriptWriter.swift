@@ -87,6 +87,7 @@ final class TranscriptWriter {
                     folder.append(path: folderName, directoryHint: .isDirectory)
                     title = event.flatMap { companies.title(for: info, event: $0, workspace: workspace) }
                 }
+                title = SlackCall.title(for: info, event: event, eventTitle: title, readings: readings)
                 _ = try TranscriptStore.save(
                     editedSegments, info: info, title: title, in: folder, timeZone: .current)
             }

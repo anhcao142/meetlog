@@ -91,4 +91,46 @@ import Testing
         #expect(nameOfOthers(readings([jane, jane, jane, jane, sam])) == nil)
         #expect(nameOfOthers(readings([jane + sam, jane + sam, jane + sam, jane + sam])) == nil)
     }
+
+    private func title(
+        _ eventTitle: String?, link: String = "", hasOtherPeople: Bool = false, appName: String = "Slack",
+        person: String? = "Jane Doe"
+    ) -> String? {
+        let start = Date(timeIntervalSince1970: 1_798_207_200)
+        let event = eventTitle.map {
+            CalendarEvent(
+                title: $0, start: start, end: start + 1800, linkText: link, hasOtherPeople: hasOtherPeople,
+                emailDomains: [])
+        }
+        let titles = person.map { ["\($0) (DM) - Example Team - Slack [Main] 🏠", "\($0) - Example Team - Slack"] }
+        return SlackCall.title(
+            for: RecordingInfo(appName: appName, start: start), event: event, eventTitle: eventTitle,
+            readings: readings([titles ?? []]))
+    }
+
+    @Test func callHasTheNameOfThePersonAsTitle() {
+        #expect(title(nil) == "Jane Doe")
+        #expect(title("Dinner") == "Jane Doe")
+        #expect(title("Weekly review", hasOtherPeople: true) == "Weekly review")
+        #expect(title("Weekly review", link: "https://app.slack.com/huddle/T1/C1") == "Weekly review")
+    }
+
+    @Test func otherCallsKeepTheTitleOfTheEvent() {
+        #expect(title("Weekly review", person: nil) == "Weekly review")
+        #expect(title(nil, person: nil) == nil)
+        #expect(title("Weekly review", appName: "Google Chrome") == "Weekly review")
+        #expect(title(nil, appName: "Google Chrome") == nil)
+    }
+
+    @Test func meetingOfAnotherCompanyGivesNoTitle() {
+        let start = Date(timeIntervalSince1970: 1_798_207_200)
+        let event = CalendarEvent(
+            title: "Weekly review", start: start, end: start + 1800, linkText: "", hasOtherPeople: true,
+            emailDomains: ["example.com"])
+        let titles = ["Jane Doe (DM) - Example Team - Slack [Main] 🏠", "Jane Doe - Example Team - Slack"]
+        let title = SlackCall.title(
+            for: RecordingInfo(appName: "Slack", start: start), event: event, eventTitle: nil,
+            readings: readings([titles]))
+        #expect(title == "Jane Doe")
+    }
 }

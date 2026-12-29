@@ -5,11 +5,8 @@ public enum SpeakerNames {
     private static let markedLineMinimum: TimeInterval = 2
 
     public static func named(_ segments: [Segment], readings: [SpeakerReading]) -> [Segment] {
-        let people = readings.compactMap(\.people)
-        // Meet may show which name is the user's own only after someone joins, so it counts for earlier readings too.
-        let ownNames = people.reduce(into: Set<String>()) { $0.formUnion($1.ownNames) }
-        let otherNames = people.reduce(into: Set<String>()) { $0.formUnion($1.otherNames) }.subtracting(ownNames)
-        let onlyName = otherNames.count == 1 ? otherNames.first : nil
+        let otherNames = otherNames(in: readings)
+        let onlyName = onlyOtherName(in: readings)
         let spans = ReadingSpan.spans(of: readings)
         let speakerSpans = spans.filter { span in
             span.reading.people?.activeSpeaker.map { otherNames.contains($0.name) } == true
@@ -25,6 +22,18 @@ public enum SpeakerNames {
             return Segment(
                 speaker: segment.speaker, name: name, start: segment.start, end: segment.end, text: segment.text)
         }
+    }
+
+    static func onlyOtherName(in readings: [SpeakerReading]) -> String? {
+        let otherNames = otherNames(in: readings)
+        return otherNames.count == 1 ? otherNames.first : nil
+    }
+
+    private static func otherNames(in readings: [SpeakerReading]) -> Set<String> {
+        let people = readings.compactMap(\.people)
+        // Meet may show which name is the user's own only after someone joins, so it counts for earlier readings too.
+        let ownNames = people.reduce(into: Set<String>()) { $0.formUnion($1.ownNames) }
+        return people.reduce(into: Set<String>()) { $0.formUnion($1.otherNames) }.subtracting(ownNames)
     }
 
     private static func mainName(in segment: Segment, spans: [ReadingSpan]) -> String? {

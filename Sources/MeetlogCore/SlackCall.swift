@@ -1,6 +1,8 @@
 import Foundation
 
 public struct SlackCall {
+    private static let appName = "Slack"
+
     private struct DirectMessage: Hashable {
         let name: String
         let workspace: String
@@ -29,5 +31,13 @@ public struct SlackCall {
             people: names.isEmpty ? nil : CallPeople(otherNames: names),
             meetCode: nil,
             workspace: workspaces.count == 1 ? workspaces.first : nil)
+    }
+
+    public static func title(
+        for info: RecordingInfo, event: CalendarEvent?, eventTitle: String?, readings: [SpeakerReading]
+    ) -> String? {
+        guard info.appName == appName, let name = SpeakerNames.onlyOtherName(in: readings) else { return eventTitle }
+        if let event, let eventTitle, event.isMeeting(in: info.appName) { return eventTitle }
+        return name
     }
 }

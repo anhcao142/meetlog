@@ -40,7 +40,8 @@ recorded.
 - Transcripts are saved in the `Meetlog` folder in your home folder. **Open Transcripts Folder** in the
   menu opens it.
 - A transcript is named after the meeting in your Mac calendar. Without a matching event, it has the name
-  of the app.
+  of the app. A Slack call with one other person has the name of that person when Meetlog knows it, unless the
+  event has other people or a Slack link.
 - If you work for several companies, each one can have its own folder. See Companies below.
 - English is the only language.
 - In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
