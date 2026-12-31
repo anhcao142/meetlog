@@ -25,16 +25,20 @@ public enum SpeakerNames {
     }
 
     static func onlyOtherName(in readings: [SpeakerReading]) -> String? {
-        guard !readings.contains(where: { $0.people?.canHidePeople == true }) else { return nil }
+        let ownNames = ownNames(in: readings)
+        guard readings.allSatisfy({ ($0.people?.smallOtherNames ?? []).isSubset(of: ownNames) }) else { return nil }
         let otherNames = otherNames(in: readings)
         return otherNames.count == 1 ? otherNames.first : nil
     }
 
     private static func otherNames(in readings: [SpeakerReading]) -> Set<String> {
         let people = readings.compactMap(\.people)
-        // Meet may show which name is the user's own only after someone joins, so it counts for earlier readings too.
-        let ownNames = people.reduce(into: Set<String>()) { $0.formUnion($1.ownNames) }
-        return people.reduce(into: Set<String>()) { $0.formUnion($1.otherNames) }.subtracting(ownNames)
+        return people.reduce(into: Set<String>()) { $0.formUnion($1.otherNames) }.subtracting(ownNames(in: readings))
+    }
+
+    // Meet may show which name is the user's own only after someone joins, so it counts for earlier readings too.
+    private static func ownNames(in readings: [SpeakerReading]) -> Set<String> {
+        readings.compactMap(\.people).reduce(into: Set<String>()) { $0.formUnion($1.ownNames) }
     }
 
     private static func mainName(in segment: Segment, spans: [ReadingSpan]) -> String? {

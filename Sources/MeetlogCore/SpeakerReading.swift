@@ -97,7 +97,7 @@ public struct CallPeople: Codable, Sendable, Equatable {
     /// Also true when several people speak at once, while activeSpeaker is nil then.
     public let hasMeterSound: Bool?
     /// Beside a shared screen Meet shows only a few of the people, so the names on the page may not be all.
-    public let canHidePeople: Bool?
+    public let smallOtherNames: Set<String>?
 
     public init(tiles: [MeetTile], ownNames knownOwnNames: Set<String>) {
         let ownNames = knownOwnNames.union(Self.ownSmallTileName(in: tiles, knownOwnNames: knownOwnNames))
@@ -106,7 +106,7 @@ public struct CallPeople: Codable, Sendable, Equatable {
         let isUserShown = tiles.contains(where: isOwn)
         let surelyOthers = tiles.filter { isUserShown || !$0.isSmall }
         otherNames = Set(surelyOthers.compactMap(\.name)).subtracting(ownNames)
-        canHidePeople = tiles.contains { $0.isSmall && $0.name.map(ownNames.contains) == false }
+        smallOtherNames = Set(tiles.filter(\.isSmall).compactMap(\.name)).subtracting(ownNames)
         let tilesWithSound = tiles.filter { $0.meter == .sound && !isOwn($0) }
         hasMeterSound = !tilesWithSound.isEmpty
         activeSpeaker = Self.activeSpeaker(in: tiles, tilesWithSound: tilesWithSound, isOwn: isOwn)
@@ -117,7 +117,7 @@ public struct CallPeople: Codable, Sendable, Equatable {
         self.otherNames = otherNames
         activeSpeaker = nil
         hasMeterSound = nil
-        canHidePeople = nil
+        smallOtherNames = nil
     }
 
     // Beside a shared screen Meet shows the other people in small tiles too, not only the user.

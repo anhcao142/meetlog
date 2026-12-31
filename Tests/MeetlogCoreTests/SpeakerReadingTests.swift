@@ -98,7 +98,7 @@ import Testing
         #expect(people.ownNames == ["Me Myself"])
         #expect(people.otherNames == ["Anna"])
         #expect(people.activeSpeaker?.name == "Anna")
-        #expect(people.canHidePeople == true)
+        #expect(people.smallOtherNames == ["Anna"])
     }
 
     @Test func smallTilesTellNoNamesWithoutAKnownOwnName() {
@@ -122,7 +122,7 @@ import Testing
         let ownTile = tile("Me Myself", isSmall: true)
         let withOwnSmallTile = CallPeople(tiles: [ownTile, tile("Anna")], ownNames: ["My Account"])
         #expect(withOwnSmallTile.otherNames == ["Anna"])
-        #expect(withOwnSmallTile.canHidePeople == false)
+        #expect(withOwnSmallTile.smallOtherNames == [])
         let withoutOwnSmallTile = [tile("Me Myself"), tile("Anna", isSmall: true)]
         let people = CallPeople(tiles: withoutOwnSmallTile, ownNames: ["Me Myself"])
         #expect(people.ownNames == ["Me Myself"])

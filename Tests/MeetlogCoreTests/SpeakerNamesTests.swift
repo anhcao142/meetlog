@@ -151,6 +151,16 @@ import Testing
         #expect(names([others(10, 13), others(200, 205)], readings) == ["Anna", nil])
     }
 
+    @Test func ownSmallTileBesideATileWithoutNameKeepsTheOnlyPerson() {
+        let ownTile = MeetTile(name: "Me Myself", isSmall: true, meter: .silent, isLastSpeaker: false)
+        let readings = [(10, nil), (11, "Anna"), (500, "Anna")].map { (time: TimeInterval, name: String?) in
+            let otherTile = MeetTile(name: name, isSmall: false, meter: .none, isLastSpeaker: false)
+            let people = CallPeople(tiles: [otherTile, ownTile], ownNames: ["My Account"])
+            return SpeakerReading(time: time, people: people, meetCode: nil)
+        }
+        #expect(names([others(200, 205)], readings) == ["Anna"])
+    }
+
     @Test func ownNameFoundLaterCountsForTheWholeCall() {
         let readings = [
             reading(10, speaking: "Me Myself"),
