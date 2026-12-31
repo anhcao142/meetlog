@@ -28,9 +28,9 @@ import Testing
     }
 
     private func tile(
-        _ name: String, meter: MeetTile.Meter, isOwn: Bool = false, isLastSpeaker: Bool = false
+        _ name: String, meter: MeetTile.Meter, isSmall: Bool = false, isLastSpeaker: Bool = false
     ) -> MeetTile {
-        MeetTile(name: name, isOwn: isOwn, meter: meter, isLastSpeaker: isLastSpeaker)
+        MeetTile(name: name, isSmall: isSmall, meter: meter, isLastSpeaker: isLastSpeaker)
     }
 
     private func edited(_ segments: [Segment], _ readings: [SpeakerReading]) -> [Segment] {
@@ -52,7 +52,7 @@ import Testing
         let tiles = [
             tile("Anna", meter: .silent, isLastSpeaker: true),
             tile("Ben", meter: .none),
-            tile("Me Myself", meter: .sound, isOwn: true),
+            tile("Me Myself", meter: .sound, isSmall: true),
         ]
         #expect(edited([others(2, 8)], readings(0..<10, tiles: tiles)) == [note(2, 8, until: "08:00:08")])
     }

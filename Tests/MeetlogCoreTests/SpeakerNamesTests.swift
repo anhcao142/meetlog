@@ -10,17 +10,17 @@ import Testing
     private func reading(
         _ time: TimeInterval, speaking: String? = nil, silent: [String] = [], ownNames: Set<String> = []
     ) -> SpeakerReading {
-        var tiles = silent.map { MeetTile(name: $0, isOwn: false, meter: .silent, isLastSpeaker: false) }
+        var tiles = silent.map { MeetTile(name: $0, isSmall: false, meter: .silent, isLastSpeaker: false) }
         if let speaking {
-            tiles.append(MeetTile(name: speaking, isOwn: false, meter: .sound, isLastSpeaker: false))
+            tiles.append(MeetTile(name: speaking, isSmall: false, meter: .sound, isLastSpeaker: false))
         }
         return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: ownNames), meetCode: nil)
     }
 
     private func marked(_ time: TimeInterval, _ name: String) -> SpeakerReading {
         let tiles = [
-            MeetTile(name: name, isOwn: false, meter: .none, isLastSpeaker: true),
-            MeetTile(name: "Cleo", isOwn: false, meter: .silent, isLastSpeaker: false),
+            MeetTile(name: name, isSmall: false, meter: .none, isLastSpeaker: true),
+            MeetTile(name: "Cleo", isSmall: false, meter: .silent, isLastSpeaker: false),
         ]
         return SpeakerReading(time: time, people: CallPeople(tiles: tiles, ownNames: []), meetCode: nil)
     }

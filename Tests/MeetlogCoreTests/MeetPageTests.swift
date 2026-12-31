@@ -23,7 +23,7 @@ import Testing
         let page = group([], [text("12:18"), group([], [tile("Anna"), group([], [tile("Ben")])])])
         let tiles = page.tiles
         #expect(tiles.map(\.name) == ["Anna", "Ben"])
-        #expect(tiles.allSatisfy { !$0.isOwn && !$0.isLastSpeaker && $0.meter == .none })
+        #expect(tiles.allSatisfy { !$0.isSmall && !$0.isLastSpeaker && $0.meter == .none })
     }
 
     @Test func findsTheTileOfItsRoot() {
@@ -52,9 +52,9 @@ import Testing
         #expect(tile(" Anna\n[14:03:16]  Me: Yes ").tiles.map(\.name) == ["Anna [14:03:16] Me: Yes"])
     }
 
-    @Test func ownClassCountsOnTheRootOnly() {
-        #expect(tile("Me Myself", rootClasses: ["eQJ1qd"]).tiles.map(\.isOwn) == [true])
-        #expect(tile("Anna", below: [group(["eQJ1qd"])]).tiles.map(\.isOwn) == [false])
+    @Test func smallClassCountsOnTheRootOnly() {
+        #expect(tile("Me Myself", rootClasses: ["eQJ1qd"]).tiles.map(\.isSmall) == [true])
+        #expect(tile("Anna", below: [group(["eQJ1qd"])]).tiles.map(\.isSmall) == [false])
     }
 
     @Test(arguments: [

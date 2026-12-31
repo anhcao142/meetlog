@@ -98,10 +98,10 @@ public struct CallPeople: Codable, Sendable, Equatable {
     public let hasMeterSound: Bool?
 
     public init(tiles: [MeetTile], ownNames knownOwnNames: Set<String>) {
-        let ownNames = knownOwnNames.union(tiles.filter(\.isOwn).compactMap(\.name))
+        let ownNames = knownOwnNames.union(Self.ownSmallTileName(in: tiles, knownOwnNames: knownOwnNames))
         self.ownNames = ownNames
         otherNames = Set(tiles.compactMap(\.name)).subtracting(ownNames)
-        let isOwn = { (tile: MeetTile) in tile.isOwn || tile.name.map(ownNames.contains) == true }
+        let isOwn = { (tile: MeetTile) in tile.name.map(ownNames.contains) == true }
         let tilesWithSound = tiles.filter { $0.meter == .sound && !isOwn($0) }
         hasMeterSound = !tilesWithSound.isEmpty
         activeSpeaker = Self.activeSpeaker(in: tiles, tilesWithSound: tilesWithSound, isOwn: isOwn)
@@ -112,6 +112,14 @@ public struct CallPeople: Codable, Sendable, Equatable {
         self.otherNames = otherNames
         activeSpeaker = nil
         hasMeterSound = nil
+    }
+
+    // Beside a shared screen Meet shows the other people in small tiles too, not only the user.
+    private static func ownSmallTileName(in tiles: [MeetTile], knownOwnNames: Set<String>) -> Set<String> {
+        let names = Set(tiles.compactMap(\.name))
+        let smallTiles = tiles.filter(\.isSmall)
+        guard names.isDisjoint(with: knownOwnNames), smallTiles.count == 1 else { return [] }
+        return Set(smallTiles.compactMap(\.name))
     }
 
     private static func activeSpeaker(

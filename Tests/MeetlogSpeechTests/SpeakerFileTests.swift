@@ -5,7 +5,7 @@ import Testing
 
 struct SpeakerFileTests {
     private func reading(_ time: TimeInterval, _ name: String) -> SpeakerReading {
-        let tile = MeetTile(name: name, isOwn: false, meter: .sound, isLastSpeaker: false)
+        let tile = MeetTile(name: name, isSmall: false, meter: .sound, isLastSpeaker: false)
         return SpeakerReading(
             time: time, people: CallPeople(tiles: [tile], ownNames: ["Me Myself"]), meetCode: "abc-defg-hij")
     }

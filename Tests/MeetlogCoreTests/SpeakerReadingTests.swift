@@ -4,9 +4,9 @@ import Testing
 
 @Suite struct SpeakerReadingTests {
     private func tile(
-        _ name: String?, isOwn: Bool = false, meter: MeetTile.Meter = .none, isLastSpeaker: Bool = false
+        _ name: String?, isSmall: Bool = false, meter: MeetTile.Meter = .none, isLastSpeaker: Bool = false
     ) -> MeetTile {
-        MeetTile(name: name, isOwn: isOwn, meter: meter, isLastSpeaker: isLastSpeaker)
+        MeetTile(name: name, isSmall: isSmall, meter: meter, isLastSpeaker: isLastSpeaker)
     }
 
     private func speakingName(_ tiles: [MeetTile], ownNames: Set<String> = []) -> String? {
@@ -33,9 +33,9 @@ import Testing
     }
 
     @Test func ownSoundDoesNotCount() {
-        let tiles = [tile("Me Myself", isOwn: true, meter: .sound), tile("Anna", meter: .sound)]
+        let tiles = [tile("Me Myself", isSmall: true, meter: .sound), tile("Anna", meter: .sound)]
         #expect(speakingName(tiles) == "Anna")
-        #expect(speakingName([tile("Me Myself", isOwn: true, meter: .sound), tile("Anna", meter: .silent)]) == nil)
+        #expect(speakingName([tile("Me Myself", isSmall: true, meter: .sound), tile("Anna", meter: .silent)]) == nil)
     }
 
     @Test func lastSpeakerWithCameraOnSpeaks() {
@@ -54,8 +54,8 @@ import Testing
     }
 
     @Test func ownLastSpeakerTellsNobody() {
-        #expect(speakingName([tile("Me Myself", isOwn: true, isLastSpeaker: true), tile("Anna")]) == nil)
-        let bothMarked = [tile("Me Myself", isOwn: true, isLastSpeaker: true), tile("Anna", isLastSpeaker: true)]
+        #expect(speakingName([tile("Me Myself", isSmall: true, isLastSpeaker: true), tile("Anna")]) == nil)
+        let bothMarked = [tile("Me Myself", isSmall: true, isLastSpeaker: true), tile("Anna", isLastSpeaker: true)]
         #expect(speakingName(bothMarked) == nil)
     }
 
@@ -76,16 +76,39 @@ import Testing
 
     @Test func leavesOutOwnNames() {
         let tiles = [
-            tile("Me Myself", isOwn: true),
+            tile("Me Myself", isSmall: true),
             tile("Me Myself", meter: .sound),
-            tile("My Account", meter: .sound),
             tile("Anna", meter: .silent),
             tile(nil),
         ]
-        let people = CallPeople(tiles: tiles, ownNames: ["My Account"])
-        #expect(people.ownNames == ["Me Myself", "My Account"])
+        for knownName in ["My Account", "Me Myself"] {
+            let people = CallPeople(tiles: tiles, ownNames: [knownName])
+            #expect(people.ownNames == ["Me Myself", knownName])
+            #expect(people.otherNames == ["Anna"])
+            #expect(people.activeSpeaker == nil)
+        }
+    }
+
+    @Test func smallTilesBesideASharedScreenAreNotAllOwn() {
+        let tiles = [
+            tile(nil),
+            tile("Me Myself", isSmall: true, meter: .silent),
+            tile("Anna", isSmall: true, isLastSpeaker: true),
+        ]
+        let people = CallPeople(tiles: tiles, ownNames: ["Me Myself"])
+        #expect(people.ownNames == ["Me Myself"])
         #expect(people.otherNames == ["Anna"])
-        #expect(people.activeSpeaker == nil)
+        #expect(people.activeSpeaker?.name == "Anna")
+        #expect(CallPeople(tiles: tiles, ownNames: ["My Account"]).ownNames == ["My Account"])
+    }
+
+    @Test func onlySmallTileIsOwnUntilTheOwnNameIsSeen() {
+        let ownTile = tile("Me Myself", isSmall: true)
+        #expect(CallPeople(tiles: [ownTile, tile("Anna")], ownNames: ["My Account"]).otherNames == ["Anna"])
+        let withoutOwnSmallTile = [tile("Me Myself"), tile("Anna", isSmall: true)]
+        let people = CallPeople(tiles: withoutOwnSmallTile, ownNames: ["Me Myself"])
+        #expect(people.ownNames == ["Me Myself"])
+        #expect(people.otherNames == ["Anna"])
     }
 
     @Test func survivesJSON() throws {

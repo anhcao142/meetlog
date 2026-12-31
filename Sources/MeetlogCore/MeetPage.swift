@@ -5,7 +5,7 @@ public enum MeetPage {
     // Google can rename these classes with any release of Meet.
     public static let buttonsClass = "tTdl5d"
     static let tileClass = "oZRSLe"
-    static let ownTileClass = "eQJ1qd"
+    static let smallTileClass = "eQJ1qd"
     static let lastSpeakerClass = "kssMZb"
     static let meterClasses: Set<String> = ["DYfzY", "cYKTje"]
     static let soundClasses: Set<String> = ["HX2H7", "OgVli", "wEsLMd", "Oaajhc"]
@@ -88,13 +88,13 @@ public struct MeetTile: Sendable {
     }
 
     public let name: String?
-    public let isOwn: Bool
+    public let isSmall: Bool
     public let meter: Meter
     public let isLastSpeaker: Bool
 
-    public init(name: String?, isOwn: Bool, meter: Meter, isLastSpeaker: Bool) {
+    public init(name: String?, isSmall: Bool, meter: Meter, isLastSpeaker: Bool) {
         self.name = name
-        self.isOwn = isOwn
+        self.isSmall = isSmall
         self.meter = meter
         self.isLastSpeaker = isLastSpeaker
     }
@@ -102,7 +102,7 @@ public struct MeetTile: Sendable {
     fileprivate init(root: PageElement) {
         let elements = root.subtree
         name = elements.lazy.compactMap(\.text).first
-        isOwn = root.classes.contains(MeetPage.ownTileClass)
+        isSmall = root.classes.contains(MeetPage.smallTileClass)
         meter = Self.meter(in: elements)
         isLastSpeaker = elements.contains { $0.classes.contains(MeetPage.lastSpeakerClass) }
     }
