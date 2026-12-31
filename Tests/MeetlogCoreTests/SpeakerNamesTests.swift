@@ -140,6 +140,17 @@ import Testing
         #expect(names([others(12, 15)], readings) == [nil])
     }
 
+    @Test func onlyNameBesideASharedScreenIsNotTheOnlyPerson() {
+        let tiles = [
+            MeetTile(name: nil, isSmall: false, meter: .none, isLastSpeaker: false),
+            MeetTile(name: "Me Myself", isSmall: true, meter: .silent, isLastSpeaker: false),
+            MeetTile(name: "Anna", isSmall: true, meter: .none, isLastSpeaker: true),
+        ]
+        let people = CallPeople(tiles: tiles, ownNames: ["Me Myself"])
+        let readings = [10, 11, 12, 13, 500].map { SpeakerReading(time: $0, people: people, meetCode: nil) }
+        #expect(names([others(10, 13), others(200, 205)], readings) == ["Anna", nil])
+    }
+
     @Test func ownNameFoundLaterCountsForTheWholeCall() {
         let readings = [
             reading(10, speaking: "Me Myself"),

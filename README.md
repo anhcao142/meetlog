@@ -46,7 +46,8 @@ recorded.
 - English is the only language.
 - In a Google Meet call in Chrome, a line has the name of the person who spoke instead of "Others", if you
   allow it under Permissions. The lines say "Others" when Meetlog is not sure. In a call with several other
-  people, that includes the time when the Meet tab is hidden behind another tab or its window is covered.
+  people, or when somebody shares a screen, that includes the time when the Meet tab is hidden behind another
+  tab or its window is covered.
 - In a Slack call with one other person, the lines of that person have their name too, if you allow it under
   Permissions. This works only when the direct message with that person was open in Slack at some time during the
   call, and the lines before that moment say "Others". If a third person joins such a call, their lines have the

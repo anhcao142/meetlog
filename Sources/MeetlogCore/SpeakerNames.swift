@@ -25,6 +25,7 @@ public enum SpeakerNames {
     }
 
     static func onlyOtherName(in readings: [SpeakerReading]) -> String? {
+        guard !readings.contains(where: { $0.people?.canHidePeople == true }) else { return nil }
         let otherNames = otherNames(in: readings)
         return otherNames.count == 1 ? otherNames.first : nil
     }

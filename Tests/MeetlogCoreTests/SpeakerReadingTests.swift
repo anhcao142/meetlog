@@ -79,7 +79,6 @@ import Testing
             tile("Me Myself", isSmall: true),
             tile("Me Myself", meter: .sound),
             tile("Anna", meter: .silent),
-            tile(nil),
         ]
         for knownName in ["My Account", "Me Myself"] {
             let people = CallPeople(tiles: tiles, ownNames: [knownName])
@@ -99,12 +98,31 @@ import Testing
         #expect(people.ownNames == ["Me Myself"])
         #expect(people.otherNames == ["Anna"])
         #expect(people.activeSpeaker?.name == "Anna")
-        #expect(CallPeople(tiles: tiles, ownNames: ["My Account"]).ownNames == ["My Account"])
+        #expect(people.canHidePeople == true)
     }
 
-    @Test func onlySmallTileIsOwnUntilTheOwnNameIsSeen() {
+    @Test func smallTilesTellNoNamesWithoutAKnownOwnName() {
+        let tiles = [
+            tile(nil),
+            tile("Me Myself", isSmall: true, meter: .sound),
+            tile("Anna", isSmall: true),
+        ]
+        let people = CallPeople(tiles: tiles, ownNames: ["My Account"])
+        #expect(people.ownNames == ["My Account"])
+        #expect(people.otherNames.isEmpty)
+    }
+
+    @Test func onlySmallTileBesideATileWithoutNameIsNotOwn() {
+        let people = CallPeople(tiles: [tile(nil), tile("Anna", isSmall: true)], ownNames: ["Me Myself"])
+        #expect(people.ownNames == ["Me Myself"])
+        #expect(people.otherNames.isEmpty)
+    }
+
+    @Test func onlySmallTileIsOwnWithoutAKnownOwnName() {
         let ownTile = tile("Me Myself", isSmall: true)
-        #expect(CallPeople(tiles: [ownTile, tile("Anna")], ownNames: ["My Account"]).otherNames == ["Anna"])
+        let withOwnSmallTile = CallPeople(tiles: [ownTile, tile("Anna")], ownNames: ["My Account"])
+        #expect(withOwnSmallTile.otherNames == ["Anna"])
+        #expect(withOwnSmallTile.canHidePeople == false)
         let withoutOwnSmallTile = [tile("Me Myself"), tile("Anna", isSmall: true)]
         let people = CallPeople(tiles: withoutOwnSmallTile, ownNames: ["Me Myself"])
         #expect(people.ownNames == ["Me Myself"])
